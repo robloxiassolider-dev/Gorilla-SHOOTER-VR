@@ -236,7 +236,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v7';let boardLines=[];
+const GAME_V='v8';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -1696,7 +1696,7 @@ function startMatch(mkey,order,seed,solo){
   G.host=solo?me.id:(G.hostId||null);G.bh={};G.bkb={};G.bsh={};G.seenHB={};G.seenBH={};G.seenBKB={};G.bshN={};
   if(solo)for(const o of order)if(o.id!==me.id)makeEnt(o.id,o.team,true);
   if(!solo&&G.host===me.id)for(const o of order)if(/^b\d+$/.test(o.id))makeEnt(o.id,o.team,true); // host liczy boty dla wszystkich
-  if(G.mroom)G.mroom.presence({t:me.team,hp:100,a:1,kb:{},h:{},uid:myUid,c:save.col});
+  if(G.mroom)G.mroom.presence({t:me.team,hp:100,a:1,kb:{},h:{},uid:myUid,c:save.col,fin:null,bh:null,bkb:null,bots:null,bsh:null,bk:null});
   beginVote(); // najpierw głosowanie na mapę, potem runda i wybór broni
 }
 function newRound(){
@@ -1708,7 +1708,9 @@ function newRound(){
   if(G.mroom)G.mroom.presence({hp:100,a:1});
   say(G.cfg.tm?'Runda '+G.round+' – wybierz ekwipunek':'Deathmatch – start',2.5);
 }
-function endMatch(txt){G.over=true;G.back=clockT+5;if(me.alive){me.hp=100;if(G.mroom)G.mroom.presence({hp:100,a:1});}say(txt,5);}
+function endMatch(txt,fin){if(G.over)return;G.over=true;G.back=clockT+5;if(me.alive){me.hp=100;if(G.mroom)G.mroom.presence({hp:100,a:1});}
+  if(fin&&G.mroom)G.mroom.presence({fin}); // koniec meczu dla wszystkich naraz
+  say(txt,5);}
 async function toLobby(){
   G.vote=null;voteG.visible=false;voteBtns.length=0;
   clearEnts();clearItems();clearGore();freeBody(me.bd);me.bd=null;G.over=false;
@@ -1942,6 +1944,7 @@ function syncRemotes(dt,time){
     }
     if(pr.ex&&pr.ex[0]!==e.exn){if(e.exn!==-1&&pr.ex.length>=5)boom(EXT[pr.ex[1]],new V(pr.ex[2],pr.ex[3],pr.ex[4]),false);e.exn=pr.ex[0];}
     netBotsIn(p,pr,seen,time);
+    if(Array.isArray(pr.fin)&&!G.over){const f=pr.fin;endMatch((f[0]==='t'?f[1]===me.team:f[1]===me.id)?'ZWYCIĘSTWO!':'PORAŻKA',f);}
     const hh=pr.h&&pr.h[me.id];
     if(hh){const pv=seenH[p.peer]||0;if(hh[1]>pv){const dm=hh[1]-pv;seenH[p.peer]=hh[1];if(me.alive&&time>G.thaw){const ke=ents.find(x=>x.id===p.peer);hitSelf(ke?ke.head:me.head.clone().add(new V(Math.random()-.5,0,Math.random()-.5).setLength(5)),dm,dm>=40);damage(me,dm,p.peer);}}}
   }
@@ -1983,7 +1986,7 @@ function netSend(time){
   const a=[r2(tv.x),r2(tv.y),r2(tv.z)];
   for(const h of hands){tv2.copy(h.c.position).add(rig.position);a.push(r2(tv2.x),r2(tv2.y),r2(tv2.z));}
   camera.getWorldDirection(tv);const pk={p:a,yw:r2(Math.atan2(-tv.x,-tv.z)),hp:Math.round(Math.max(0,me.hp)),a:me.alive?1:0};
-  const nb=netBotsOut();if(nb){pk.bots=nb;pk.bsh=G.bsh;const bk={};for(const b of ents)if(b.bot&&G.K[b.id])bk[b.id]=G.K[b.id];pk.bk=bk;}
+  const nb=netBotsOut();if(nb){pk.bots=nb;pk.bsh=G.bsh;pk.bk=G.K;}
   G.mroom.presence(pk);
 }
 const _sf=new V(),_sr2=new V();
@@ -2005,14 +2008,14 @@ function playStep(dt,time){
       if(!al[0]||!al[1]){
         G.over2=true;const w=al[0]?0:al[1]?1:-1;if(w>=0)G.wins[w]++;G.next=time+3;
         if(me.alive){me.hp=100;if(G.mroom)G.mroom.presence({hp:100});}
-        if(G.wins[0]>=3||G.wins[1]>=3)endMatch(G.wins[me.team]>=3?'ZWYCIĘSTWO!':'PORAŻKA');
+        if(G.wins[0]>=3||G.wins[1]>=3)endMatch(G.wins[me.team]>=3?'ZWYCIĘSTWO!':'PORAŻKA',['t',G.wins[0]>=3?0:1]);
         else say(w<0?'Remis':w===me.team?'Wygrywasz rundę!':'Przegrywasz rundę',3);
       }
     }
     if(G.over2&&!G.over&&time>G.next)newRound();
   }else{
     if(!me.alive){me.rt-=dt;if(me.rt<=0){const s=randSpawn();rig.position.set(s.x,0,s.z);vel.set(0,0,0);me.hp=100;me.alive=true;AM={};if(G.mroom)G.mroom.presence({hp:100,a:1});}}
-    for(const o2 of G.order)if(!G.over&&killsOf(o2.id)>=10)endMatch(o2.id===me.id?'ZWYCIĘSTWO!':'PORAŻKA');
+    for(const o2 of G.order)if(!G.over&&killsOf(o2.id)>=10)endMatch(o2.id===me.id?'ZWYCIĘSTWO!':'PORAŻKA',['id',o2.id]);
   }
 }
 
