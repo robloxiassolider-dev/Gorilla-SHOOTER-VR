@@ -41,62 +41,65 @@ button:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
-// ===== Online bez Claude: pokoje przez publiczne serwery MQTT (WebSocket) =====
-// Łączymy się ze WSZYSTKIMI serwerami naraz i wysyłamy na każdy, więc gracze zawsze się spotkają,
-// nawet jeśli u kogoś jeden z serwerów jest zablokowany.
+// ===== Online bez Claude: publiczne serwery MQTT (WebSocket) =====
+// Każdy gracz wysyła JEDNĄ wiadomość (max ~8 na sekundę) ze stanem wszystkich swoich pokoi
+// na wszystkie serwery naraz. Mało wiadomości = serwery nas nie blokują.
 (()=>{
-  const PFX='gorillarivals/v1/',qs=new URLSearchParams(location.search);
+  const PFX='gorillarivals/v2/',qs=new URLSearchParams(location.search);
   const BROKERS=qs.get('broker')?qs.get('broker').split(','):['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
   const ID='p'+Math.random().toString(36).slice(2,10);
   let NICK='';try{NICK=localStorage.getItem('gr_nick')||'';}catch(e){}
   if(!NICK)NICK='Goryl'+Math.floor(1000+Math.random()*9000);
-  const rooms={},clis=[];let ready=null;
+  const rooms={},clis=[],seen={};let ready=null,dirty=true,last=0,seq=0,rx=0,rxT=0,rxRate=0;
   function onMsg(topic,buf){
-    if(!topic.startsWith(PFX))return;const rest=topic.slice(PFX.length),i=rest.lastIndexOf('/');if(i<0)return;
-    const rn=rest.slice(0,i),peer=rest.slice(i+1),R=rooms[rn];if(!R||peer===ID)return;
+    if(!topic.startsWith(PFX+'c/'))return;const peer=topic.slice(PFX.length+2);if(peer===ID)return;
     let m;try{m=JSON.parse(buf.toString());}catch(e){return;}
-    if(!m||typeof m!=='object')return;
-    if(m.bye){delete R.others[peer];return;}
-    if(typeof m.s==='number'){const o=R.others[peer];if(o&&o.s>m.s&&o.s-m.s<1e6)return;} // starsza kopia z innego serwera
-    if(m.pr&&typeof m.pr==='object')R.others[peer]={pr:m.pr,t:Date.now(),s:m.s||0};
-    if(m.ask)R.send();
+    if(!m||typeof m!=='object'||typeof m.s!=='number')return;
+    const pv=seen[peer];if(pv&&m.s<=pv.s&&pv.s-m.s<1e6&&m.s!==0)return; // kopia z innego serwera
+    seen[peer]={s:m.s,t:Date.now()};rx++;
+    const R=m.r&&typeof m.r==='object'?m.r:{};
+    for(const n in rooms){const o=rooms[n];
+      if(R[n]&&typeof R[n]==='object')o.others[peer]={pr:R[n],t:Date.now()};else delete o.others[peer];}
   }
-  function pub(topic,obj){const t=JSON.stringify(obj);for(const c of clis)if(c.connected)try{c.publish(topic,t,{qos:0});}catch(e){}}
-  function sub(topic,on){for(const c of clis)try{on?c.subscribe(topic):c.unsubscribe(topic);}catch(e){}}
+  function flush(force){
+    const now=Date.now();if(!force&&(now-last<125||(!dirty&&now-last<1000)))return;
+    last=now;dirty=false;const r={};for(const n in rooms)r[n]=rooms[n].mine;
+    const t=JSON.stringify({s:++seq,r});
+    for(const c of clis)if(c.connected)try{c.publish(PFX+'c/'+ID,t,{qos:0});}catch(e){}
+  }
+  setInterval(()=>{flush(false);const now=Date.now();
+    for(const n in rooms)for(const p in rooms[n].others)if(now-rooms[n].others[p].t>5000)delete rooms[n].others[p];
+    if(now-rxT>2000){rxRate=Math.round(rx*1000/(now-rxT||1));rx=0;rxT=now;}},40);
   function connect(){
     if(ready)return ready;
     ready=new Promise(res=>{
       if(!window.mqtt){res(false);return;}
       let left=BROKERS.length,ok=false;
       const fin=()=>{if(--left<=0&&!ok)res(false);};
-      setTimeout(()=>{if(!ok&&clis.length){ok=true;res(true);}},2500); // pierwszy, który odpowie, wystarczy na start
       BROKERS.forEach((url,k)=>{
-        let c;try{c=mqtt.connect(url,{clientId:'gr_'+ID+'_'+k,clean:true,connectTimeout:8000,reconnectPeriod:3000,keepalive:20});}catch(e){fin();return;}
+        let c;try{c=mqtt.connect(url,{clientId:'gr_'+ID+'_'+k,clean:true,connectTimeout:8000,reconnectPeriod:3000,keepalive:30});}catch(e){fin();return;}
         let first=true;
-        c.on('connect',()=>{if(!clis.includes(c)){clis.push(c);c.on('message',onMsg);}for(const n in rooms){c.subscribe(PFX+n+'/+');rooms[n].send(1);}
-          if(first){first=false;if(!ok){ok=true;setTimeout(()=>res(true),600);}}});
+        c.on('connect',()=>{if(!clis.includes(c)){clis.push(c);c.on('message',onMsg);}c.subscribe(PFX+'c/+');dirty=true;
+          if(first){first=false;if(!ok){ok=true;setTimeout(()=>res(true),900);}}});
         c.on('error',()=>{if(first){first=false;fin();}});
       });
     });
     return ready;
   }
   function mkRoom(name){
-    const R={name,mine:{nm:NICK},others:{},last:0,pend:null,alive:true,seq:0};
-    R.send=(ask)=>{if(!R.alive)return;R.last=Date.now();R.pend=null;const m={pr:R.mine,s:++R.seq};if(ask===1)m.ask=1;pub(PFX+name+'/'+ID,m);};
-    R.iv=setInterval(()=>{R.send();const now=Date.now();for(const p in R.others)if(now-R.others[p].t>6000)delete R.others[p];},1000);
-    rooms[name]=R;sub(PFX+name+'/+',true);R.send(1);setTimeout(()=>R.alive&&R.send(1),700);
+    const R={mine:{nm:NICK},others:{}};rooms[name]=R;dirty=true;
     return {
       peers(){const out=[{peer:ID,isMe:true,sameTab:true,kind:'viewer',presence:R.mine}];for(const p in R.others)out.push({peer:p,isMe:false,kind:'viewer',presence:R.others[p].pr});return out;},
-      async presence(patch){R.mine=Object.assign({},R.mine);for(const k in patch){if(patch[k]===null||patch[k]===undefined)delete R.mine[k];else R.mine[k]=patch[k];}R.mine.nm=NICK;
-        const dt=Date.now()-R.last;if(dt>=60)R.send();else if(!R.pend)R.pend=setTimeout(()=>R.send(),60-dt);},
+      async presence(patch){R.mine=Object.assign({},R.mine);for(const k in patch){if(patch[k]===null||patch[k]===undefined)delete R.mine[k];else R.mine[k]=patch[k];}R.mine.nm=NICK;dirty=true;},
       async join(n){return mkRoom(name+'.'+String(n).replace(/[^A-Za-z0-9_-]/g,''));},
-      async leave(){R.alive=false;clearInterval(R.iv);if(R.pend)clearTimeout(R.pend);pub(PFX+name+'/'+ID,{bye:1});sub(PFX+name+'/+',false);delete rooms[name];},
+      async leave(){delete rooms[name];dirty=true;flush(true);},
       emit(){},on(){},onPeers(){}
     };
   }
-  window.GR_NET={id:ID,status(){return{on:clis.filter(c=>c.connected).length,all:BROKERS.length};},setNick(n){NICK=String(n||'').replace(/\s+/g,' ').trim().slice(0,16)||NICK;try{localStorage.setItem('gr_nick',NICK);}catch(e){}for(const r in rooms){rooms[r].mine.nm=NICK;rooms[r].send();}},get nick(){return NICK;}};
+  window.GR_NET={id:ID,status(){return{on:clis.filter(c=>c.connected).length,all:BROKERS.length,rx:rxRate};},
+    setNick(n){NICK=String(n||'').replace(/\s+/g,' ').trim().slice(0,16)||NICK;try{localStorage.setItem('gr_nick',NICK);}catch(e){}for(const r in rooms)rooms[r].mine.nm=NICK;dirty=true;},get nick(){return NICK;}};
   window.claude={use:async n=>{if(n!=='room')return null;return (await connect())?mkRoom('lobby'):null;}};
-  addEventListener('pagehide',()=>{for(const r in rooms)pub(PFX+r+'/'+ID,{bye:1});});
+  addEventListener('pagehide',()=>{for(const n in rooms)delete rooms[n];flush(true);});
 })();
 </script>
 <script>
@@ -233,12 +236,12 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v6';let boardLines=[];
+const GAME_V='v7';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
   const sv=window.GR_NET&&GR_NET.status?GR_NET.status():null;
-  return GAME_V+(sv?' · serwery: '+sv.on+'/'+sv.all:'')+' · online w grze: '+n+(party?' · w party: '+partyMembers().length:'');
+  return GAME_V+(sv?' · serwery: '+sv.on+'/'+sv.all+(sv.rx!==undefined?' · odbiór '+sv.rx+'/s':''):'')+' · online: '+n+(party?' · party: '+partyMembers().length+' · widzę w lobby: '+ents.filter(e=>e.lob).length:'');
 }
 setInterval(()=>{if(state==='lobby'||state==='queue')drawBoard(boardLines);},2000);
 function drawBoard(lines){boardLines=lines;
@@ -1768,12 +1771,12 @@ function mmTick(){
   const ps=all.filter(p=>p.kind==='viewer'&&p.presence&&p.presence.q===qmode).sort((a,b)=>a.peer<b.peer?-1:1);
   drawBoard(['Szukam graczy: '+M.n+(party?'  (party: '+partyMembers().length+' os.)':''),'W kolejce: '+ps.length+' / '+M.need+'   ('+Math.floor(w)+' s)',party?'Party gra razem. Po 12 s start z botami.':'Po 12 s start z tym, co jest. Sam: z botami.']);
   if(ps.length&&ps[0].peer===myId){
-    const sel=pickUnits(ps,all,M,w>12);
+    const sel=pickUnits(ps,all,M,false);
     if(sel){
       const go={id:Math.random().toString(36).slice(2,8),m:qmode,to:Object.keys(sel),tt:sel,seed:Math.floor(Math.random()*1e6)};
       room.presence({go});setTimeout(()=>room&&room.presence({go:null}),7000);joinMatch(go);return;
     }
-    if(w>12&&party){const g=botFill(ps,all,M,myId);if(g){room.presence({go:g});setTimeout(()=>room&&room.presence({go:null}),7000);joinMatch(g);return;}}
+    if(w>12){const g=botFill(ps,all,M,myId);if(g){room.presence({go:g});setTimeout(()=>room&&room.presence({go:null}),7000);joinMatch(g);return;}}
     if(w>12&&!party)startSolo(qmode);
   }else if(w>24&&!party)startSolo(qmode);
 }
@@ -1781,7 +1784,8 @@ function mmTick(){
 function botFill(ps,all,M,myId){
   let sel=pickUnits(ps,all,M,true)||null;
   if(!sel){ // tylko party (i ewentualnie inni) po jednej stronie
-    const r={};const code=party&&party.code;const mem=ps.filter(p=>p.presence.pq===code).map(p=>p.peer);
+    if(!party)return null;
+    const r={};const code=party.code;const mem=ps.filter(p=>p.presence.pq===code).map(p=>p.peer);
     if(!mem.includes(myId)&&!ps.some(p=>p.peer===myId))return null;
     if(mem.length<all.filter(p=>p.presence&&p.presence.pt===code).length)return null; // czekamy, aż całe party wejdzie do kolejki
     mem.forEach((id,i)=>r[id]=M.tm?0:i);sel=r;
