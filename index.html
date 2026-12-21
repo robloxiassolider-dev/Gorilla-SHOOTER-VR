@@ -249,7 +249,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v16';let boardLines=[];
+const GAME_V='v17';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -766,6 +766,7 @@ function popDmg(pos,dmg,head){
   m.renderOrder=9;m.position.set(pos.x+(Math.random()-.5)*.3,pos.y+.35,pos.z+(Math.random()-.5)*.3);scene.add(m);dpops.push({m,t:0});
 }
 function damage(t,dmg,by,hd){
+  if(state==='play'&&G.cfg&&G.cfg.hp)return; // Hot Potato: nikt nie traci HP, ginie się tylko od wybuchu ziemniaka
   if(t===me){
     me.hp-=dmg;hurtT=clockT;sfx('hurt');hurtA=Math.min(.5,.18+dmg/120);for(const h of hands)buzz(h,1,120);
     if(me.hp<=0&&me.alive)die(by.id||by);return;
@@ -2141,7 +2142,7 @@ function netBotsIn(p,pr,seen,time){
     if(pv!==undefined&&q[0]!==pv){o.set(q[1],q[2],q[3]);d.set(q[4],q[5],q[6]);tracer(o,d,q[7],q[8]);sfx('shot',o.clone(),{w:'ak47'});}G.bshN[id]=q[0];}
   const bh=pr.bh&&pr.bh[me.id];
   if(Array.isArray(bh)){const pv=G.seenBH[p.peer]||0;if(bh[0]>pv){const dm=bh[0]-pv;G.seenBH[p.peer]=bh[0];
-    if(me.alive&&time>G.thaw){const ke=ents.find(x=>x.id===bh[1]);hitSelf(ke?ke.head:me.head,dm,dm>=40);damage(me,dm,bh[1]);}}}
+    if(me.alive&&time>G.thaw&&!G.cfg.hp){const ke=ents.find(x=>x.id===bh[1]);hitSelf(ke?ke.head:me.head,dm,dm>=40);damage(me,dm,bh[1]);}}}
   const kb=pr.bkb&&pr.bkb[me.id];
   if(Array.isArray(kb)&&kb[0]>(G.seenBKB[p.peer]||0)){G.seenBKB[p.peer]=kb[0];killFx(kb[1]);}
 }
@@ -2166,8 +2167,10 @@ function potAlive(){ // żywi gracze meczu; tych, których jeszcze nie widać (d
     if(e?e.alive:(!G.potEx[o.id]&&clockT<(G.potStart||0)+8))L.push(o.id);}return L;}
 function potWeapons(){
   const h=G.pot&&G.pot.h;
-  if(me.alive){const want=h===me.id?1:0;if(me.team!==want){me.team=want;if(want){AM={};WH.ld={pri:'potato',sec:'potato',mel:'potato',uti:'potato'};equipSlot(WH,0);}if(G.mroom)G.mroom.presence({t:want});}}
-  for(const e of ents){if(!e.alive)continue;const want=e.id===h?1:0;if(e.team===want)continue;e.team=want;
+  if(me.alive){const want=h===me.id?1:0;
+    if(want&&WH.w!=='potato'){AM={};WH.ld={pri:'potato',sec:'potato',mel:'potato',uti:'potato'};equipSlot(WH,0);} // posiadacz ma TYLKO ziemniaka
+    if(me.team!==want){me.team=want;if(G.mroom)G.mroom.presence({t:want});}}
+  for(const e of ents){if(!e.alive)continue;const want=e.id===h?1:0;if(e.team===want&&!(e.bot&&want&&(!e.ld||e.ld.pri!=='potato')))continue;e.team=want;
     if(e.bot&&want){e.ld={pri:'potato',sec:'potato',mel:'knife',uti:'grenade'};e.am={potato:99};e.uc=0;e.slot=0;e.mode=0;e.modeT=1e9;e.melOk=false;e.rl=0;e.next=clockT+.6;e.wp=null;}
     if(e.bot&&!want){e.hide=null;e.panic=clockT+2;}}
 }
