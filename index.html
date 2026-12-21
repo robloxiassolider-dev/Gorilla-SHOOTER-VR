@@ -249,7 +249,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v13';let boardLines=[];
+const GAME_V='v14';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -774,6 +774,7 @@ function damage(t,dmg,by,hd){
     G.bh[t.id]=[r2(((G.bh[t.id]&&G.bh[t.id][0])||0)+dmg),by.id];
     if(G.mroom)G.mroom.presence({bh:G.bh});
   }else{
+    t.myHitT=clockT;
     myHits[t.id]=[(myHits[t.id]?myHits[t.id][0]:0)+1,r2((myHits[t.id]?myHits[t.id][1]:0)+dmg)];
     if(G.mroom)G.mroom.presence({h:myHits});
   }
@@ -1359,20 +1360,18 @@ const SPL=DecalBatch(SPLAT_AT,5000),SMR=DecalBatch(SMEAR_T,1500),DRP=DecalBatch(
 function flushDecals(){SPL.flush();SMR.flush();DRP.flush();floorFlush();}
 const UVQ=[[0,.5,.5,1],[.5,.5,1,1],[0,0,.5,.5],[.5,0,1,.5]],UV1=[0,0,1,1];
 // krew na podłodze areny malowana prosto w teksturę: dowolnie dużo plam, zero kosztu, zostaje do końca rundy
-const FT=4,FS=512,FW=40/FT,ftiles=[];
-for(let iz=0;iz<FT;iz++)for(let ix=0;ix<FT;ix++){
+const FS=512,FW=10,ftiles=[],ftMap={}; // krew na podłodze: kafelki 10×10 m tworzone dopiero tam, gdzie spadnie krew (działa też na dużych mapach)
+function fTile(ix,iz){const k=ix+','+iz;if(ftMap[k])return ftMap[k];
   const c=document.createElement('canvas');c.width=c.height=FS;const x=c.getContext('2d'),t=new THREE.CanvasTexture(c);
   const m=new THREE.Mesh(new THREE.PlaneGeometry(FW,FW),new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:.1,metalness:.25,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
-  m.rotation.x=-Math.PI/2;m.position.set(-20+ix*FW+FW/2,.002,-20+iz*FW+FW/2);m.renderOrder=1;scene.add(m);
-  ftiles.push({c,x,t,dirty:false,ix,iz});
-}
+  m.rotation.x=-Math.PI/2;m.position.set(ix*FW+FW/2,.002,iz*FW+FW/2);m.renderOrder=1;scene.add(m);
+  const T={c,x,t,dirty:false,ix,iz};ftiles.push(T);ftMap[k]=T;return T;}
 let fUp=0;
-function onFloor(p,n){return n.y>.9&&Math.abs(p.y)<.3&&Math.abs(p.x)<19.95&&Math.abs(p.z)<19.95;}
+function onFloor(p,n){const L=(G.half||20)-.05;return n.y>.9&&Math.abs(p.y)<.3&&Math.abs(p.x)<L&&Math.abs(p.z)<L;}
 function paintFloor(img,sr,x,z,w,h,ang){
   const r=Math.max(w,h)*.75,px=FS/FW;
-  for(const t of ftiles){
-    const x0=-20+t.ix*FW,z0=-20+t.iz*FW;
-    if(x+r<x0||x-r>x0+FW||z+r<z0||z-r>z0+FW)continue;
+  for(let ix=Math.floor((x-r)/FW);ix<=Math.floor((x+r)/FW);ix++)for(let iz=Math.floor((z-r)/FW);iz<=Math.floor((z+r)/FW);iz++){
+    const t=fTile(ix,iz),x0=ix*FW,z0=iz*FW;
     const g=t.x;g.save();g.translate((x-x0)*px,(z-z0)*px);g.rotate(ang);g.drawImage(img,sr[0],sr[1],sr[2],sr[3],-w*px/2,-h*px/2,w*px,h*px);g.restore();t.dirty=true;
   }
 }
@@ -2054,6 +2053,7 @@ function syncRemotes(dt,time){
     seen.add(p.peer);
     let e=ents.find(x=>x.id===p.peer);if(!e)e=makeEnt(p.peer,pr.t,false,pr.c);
     if(COLS.includes(pr.c)&&pr.c!==e.col){e.col=pr.c;if(e.bd&&e.alive){freeBody(e.bd);e.bd=makeBody(e.col);}}
+    {const nh=pr.hp===undefined?100:pr.hp;if(e.init&&e.alive&&pr.a!==0&&e.hp!==undefined&&nh<e.hp)remoteWound(e,e.hp-nh);}
     e.team=pr.t;e.yw=pr.yw;e.alive=pr.a!==0;e.hp=pr.hp===undefined?100:pr.hp;
     if(pr.nm)names[p.peer]=String(pr.nm).slice(0,16);
     const kk=(pr.kb&&pr.kb[me.id])||0;if(kk>(seenKb[p.peer]||0)){seenKb[p.peer]=kk;killFx(p.peer);}
@@ -2074,11 +2074,19 @@ function syncRemotes(dt,time){
   for(const e of [...ents])if(!e.bot&&!seen.has(e.id))removeEnt(e);
 }
 // ---------- boty w meczu online (gdy party czeka za długo): liczy je host, reszta dostaje ich stan ----------
+// rany na innych graczach, gdy trafił ich ktoś inny niż ja (u mnie nie było strzału, więc odtwarzamy go od najbliższego wroga)
+function remoteWound(e,dmg){
+  if(!e.bd||!e.alive||dmg<=0||(e.myHitT&&clockT-e.myHitT<.6))return;
+  let a=null,ad=1e9;for(const x of [...ents,me])if(x!==e&&x.alive&&x.team!==e.team&&!x.lob){const d=x.head.distanceTo(e.head);if(d<ad){ad=d;a=x;}}
+  const tg=e.head.clone().add(new V((Math.random()-.5)*.22,-.3-Math.random()*.45,(Math.random()-.5)*.22));
+  const o=a?a.head.clone():tg.clone().add(new V(Math.random()-.5,.2,Math.random()-.5).normalize().multiplyScalar(3));
+  const d2=tg.clone().sub(o).normalize();e.hitDir=d2.clone();goreFor(dmg>=40);bodyRay(e.bd,o,d2,dmg,1);
+}
 function netBotsIn(p,pr,seen,time){
   // host: trafienia innych graczy w moje boty
   if(G.host===me.id&&pr.h){
     for(const b of ents){if(!b.bot)continue;const hh=pr.h[b.id];if(!hh)continue;const k=p.peer+'|'+b.id,pv=G.seenHB[k]||0;
-      if(hh[1]>pv){const dm=hh[1]-pv;G.seenHB[k]=hh[1];if(b.alive){b.hp-=dm;bleed(b.head.clone().add(new V(0,-.35,0)),null,20,2,.7,1.2);
+      if(hh[1]>pv){const dm=hh[1]-pv;G.seenHB[k]=hh[1];if(b.alive){remoteWound(b,dm);b.hp-=dm;
         if(b.hp<=0){b.alive=false;b.rt=3;G.bkb[p.peer]=[((G.bkb[p.peer]&&G.bkb[p.peer][0])||0)+1,b.id];G.mroom.presence({bkb:G.bkb});}}}}
   }
   if(p.peer!==G.host||G.host===me.id)return;
@@ -2087,6 +2095,7 @@ function netBotsIn(p,pr,seen,time){
     if(!Array.isArray(a)||a.length<16||!/^b\d+$/.test(a[0]))continue;const id=a[0];seen.add(id);
     let e=ents.find(x=>x.id===id);if(!e){e=makeEnt(id,a[1],false,a[2]);e.rb=1;}
     if(e.bot)continue;
+    if(e.init&&e.alive&&a[14]===1&&a[13]<e.hp)remoteWound(e,e.hp-a[13]);
     e.team=a[1];e.th.set(a[3],a[4],a[5]);e.tlh.set(a[6],a[7],a[8]);e.trh.set(a[9],a[10],a[11]);e.yw=a[12];e.hp=a[13];e.alive=a[14]===1;
     if(!e.init){e.head.copy(e.th);e.lh.copy(e.tlh);e.rh.copy(e.trh);e.init=1;}
   }
