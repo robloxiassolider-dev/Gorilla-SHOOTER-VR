@@ -249,7 +249,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v19';let boardLines=[];
+const GAME_V='v20';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -435,9 +435,10 @@ function setWH(h){
   WH=h;if(o2){h.ld={...o2.ld};equipSlot(h,o2.slot);}else equipSlot(h,0);
 }
 function menuClick(h){
+  if(abortBtn.visible&&desk){press('abort');return true;} // na komputerze wystarczy kliknąć
   if(desk){camera.getWorldPosition(o);camera.getWorldQuaternion(q);}else{h.c.getWorldPosition(o);h.c.getWorldQuaternion(q);}
   d.set(0,0,-1).applyQuaternion(q);
-  rcast.set(o,d);const r=rcast.intersectObjects(state==='lobby'||state==='queue'?btns:state==='vote'?voteBtns:selG.visible?selBtns:[])[0];
+  rcast.set(o,d);const r=rcast.intersectObjects(abortBtn.visible?[abortBtn]:state==='lobby'||state==='queue'?btns:state==='vote'?voteBtns:selG.visible?selBtns:[])[0];
   if(r&&r.distance<40){press(r.object.userData.key);buzz(h,.3,25);return true;}
   return false;
 }
@@ -1806,13 +1807,13 @@ function startMatch(mkey,order,seed,solo){
   clearEnts();clearItems();
   G.joinT=0;
   if(MODES[mkey].hs&&!G.hsFix){const r=seeded(seed*31+7),k=(r()*order.length)|0;order=order.map((o,i)=>({id:o.id,team:i===k?1:0}));} // 1 szukający (drużyna 1), reszta się chowa
-  G.hsFix=0;
+  G.hsFix=0;G.ab=0;
   Object.assign(G,{cfg:MODES[mkey],order,seed,wins:[0,0],round:0,over:false,over2:false,K:{},thaw:0,nextNet:0});
   me.team=(order.find(x=>x.id===me.id)||{team:0}).team;myKb={};myHits={};seenH={};seenKb={};
   G.host=solo?me.id:(G.hostId||null);G.bh={};G.bkb={};G.bsh={};G.seenHB={};G.seenBH={};G.seenBKB={};G.bshN={};
   if(solo)for(const o of order)if(o.id!==me.id)makeEnt(o.id,o.team,true);
   if(!solo&&G.host===me.id)for(const o of order)if(/^b\d+$/.test(o.id))makeEnt(o.id,o.team,true); // host liczy boty dla wszystkich
-  if(G.mroom)G.mroom.presence({t:me.team,hp:100,a:1,kb:{},h:{},uid:myUid,c:save.col,fin:null,bh:null,bkb:null,bots:null,bsh:null,bk:null});
+  if(G.mroom)G.mroom.presence({t:me.team,hp:100,a:1,kb:{},h:{},uid:myUid,c:save.col,fin:null,bh:null,bkb:null,bots:null,bsh:null,bk:null,ab:null});
   beginVote(); // najpierw głosowanie na mapę, potem runda i wybór broni
 }
 function newRound(){
@@ -1836,6 +1837,7 @@ function endMatch(txt,fin){if(G.over)return;G.over=true;G.back=clockT+5;if(me.al
   if(fin&&G.mroom)G.mroom.presence({fin}); // koniec meczu dla wszystkich naraz
   say(txt,5);}
 async function toLobby(){
+  abortBtn.visible=false;G.ab=0;
   G.vote=null;voteG.visible=false;voteBtns.length=0;
   clearEnts();clearItems();clearGore();freeBody(me.bd);me.bd=null;G.over=false;
   if(G.mroom){const r=G.mroom;G.mroom=null;try{await r.leave();}catch(e){}}
@@ -1863,6 +1865,7 @@ async function joinMatch(go){
   startMatch(go.m,order,go.seed,false);
 }
 function press(key){
+  if(key==='abort'){abortPress();return;}
   if(key.startsWith('col:')){if(state==='lobby'||state==='queue'){save.col=COLS[+key.slice(4)];persist();for(const b of colBtns)b.userData.paint();say('Kolor: '+COLN[+key.slice(4)],1.5);}return;}
   if(key.startsWith('vote:')){if(state==='vote')votePress(+key.slice(5));return;}
   if(key.startsWith('shop:')){if(state==='lobby')shopPress(key.slice(5));return;}
@@ -2161,6 +2164,24 @@ function netSend(time){
   G.mroom.presence(pk);
 }
 const _sf=new V(),_sr2=new V();
+// ---------- ABORT po śmierci (Hide & Seek, Hot Potato) ----------
+const abortBtn=mkBtn(1.9,.5,'abort',(x,w,h)=>{const n=abortInfo();lab(x,w,h,G.ab?'#7a4a1a':'#b3261e',G.ab?'CZEKAM NA PARTY '+n[0]+'/'+n[1]:'ABORT – wyjdź z meczu',G.ab?'reszta party musi też dać ABORT':desk?'kliknij, aby wrócić do lobby':'wyceluj i naciśnij spust');});
+abortBtn.visible=false;abortBtn.renderOrder=40;abortBtn.material.depthTest=false;abortBtn.material.transparent=true;scene.add(abortBtn);
+function abortAllowed(){return state==='play'&&G.cfg&&((G.cfg.hs&&!G.cfg.inf)||G.cfg.hp)&&!me.alive&&!G.over;}
+function abortMates(){ // osoby z mojego party, które grają w tym meczu
+  if(!party||!room)return [me.id];const ids=new Set(G.order.map(o=>o.id));return partyMembers().map(p=>p.peer).filter(id=>ids.has(id));}
+function abortInfo(){const m=abortMates();let n=0;const ps=G.mroom?G.mroom.peers():[];
+  for(const id of m){if(id===meId()){if(G.ab)n++;continue;}const p=ps.find(q=>q.peer===id);if(!p||(p.presence&&p.presence.ab))n++;}return [n,m.length];}
+function abortStep(){
+  const on=abortAllowed();abortBtn.visible=on;if(!on)return;
+  camera.getWorldPosition(tv);camera.getWorldDirection(tv2);tv2.y=0;if(tv2.lengthSq()<1e-4)tv2.set(0,0,-1);tv2.normalize();
+  abortBtn.position.copy(tv).addScaledVector(tv2,1.8);abortBtn.position.y=tv.y-.55;abortBtn.lookAt(tv.x,abortBtn.position.y,tv.z);
+  if(G.ab){const n=abortInfo();if(n[0]!==G.abN){G.abN=n[0];abortBtn.userData.paint();}if(n[0]>=n[1]){say('Wychodzisz z meczu',2);G.ab=0;toLobby();}}
+}
+function abortPress(){
+  if(!abortAllowed()||G.ab)return;G.ab=1;G.abN=-1;if(G.mroom)G.mroom.presence({ab:1});abortBtn.userData.paint();
+  const n=abortInfo();if(n[0]<n[1])say('Czekam, aż reszta party też da ABORT ('+n[0]+'/'+n[1]+')',3);
+}
 // ---------- Hot Potato ----------
 function potAlive(){ // żywi gracze meczu; tych, których jeszcze nie widać (dopiero się łączą), liczymy przez pierwsze 8 s jako żywych
   const L=[];for(const o of G.order){if(o.id===me.id){if(me.alive)L.push(o.id);continue;}const e=ents.find(x=>x.id===o.id);
@@ -2176,7 +2197,7 @@ function potWeapons(){
 }
 function potSet(h,n,ex,rs){
   if(G.pot&&n<=G.pot.n)return;const old=G.pot&&G.pot.h,reset=!G.pot||!!ex||!!rs;G.pot={h,n};G.potGone=0;
-  if(reset)G.potDL=Math.max(clockT,G.hsRelease||0)+30; // czas leci dalej przy podaniu, od nowa dopiero po wybuchu
+  if(reset)G.potDL=Math.max(clockT,G.hsRelease||0)+20; // czas leci dalej przy podaniu, od nowa dopiero po wybuchu
   if(ex&&!G.potEx[ex])potBlast(ex);
   potWeapons();if(G.mroom)G.mroom.presence({pot:[h,n,ex||null,reset?1:0,r2(Math.max(0,G.potDL-clockT))]});
   if(h===me.id)say('MASZ GORĄCEGO ZIEMNIAKA! Zostało '+Math.max(0,Math.ceil(G.potDL-clockT))+' s',3);else if(old===me.id&&me.alive)say('Uff! Ziemniak przeszedł na: '+nameOf(h),2);
@@ -2225,6 +2246,7 @@ function playStep(dt,time){
   netSend(time);
   
   if(G.over){if(time>G.back)toLobby();return;}
+  if(G.cfg.hs)abortStep();
   if(G.cfg.hs){
     if(G.cfg.hp){potStep(dt);return;}
     if(G.cfg.inf){
@@ -2320,7 +2342,7 @@ function step(dt,time){
   clockT=time;
   let touching=false,wallN=null;const mv=new V();
   if(desk)deskHands(dt);
-  const inMenu=state==='lobby'||state==='vote'||(state==='play'&&(G.sel||selG.visible)),menuOn=inMenu,canFire=state==='play'&&me.alive&&!G.sel&&!selG.visible&&time>G.thaw&&!G.over&&!(G.cfg&&G.cfg.hs&&(me.team===0||time<G.hsRelease));
+  const inMenu=state==='lobby'||state==='vote'||(state==='play'&&(G.sel||selG.visible))||abortBtn.visible,menuOn=inMenu,canFire=state==='play'&&me.alive&&!G.sel&&!selG.visible&&time>G.thaw&&!G.over&&!(G.cfg&&G.cfg.hs&&(me.team===0||time<G.hsRelease));
   for(const h of hands){
     const p=h.c.position;tv.copy(p).add(rig.position);
     const HR=.13,t=desk?false:time<(step.jt||0)?false:collide(tv,HR,push);
