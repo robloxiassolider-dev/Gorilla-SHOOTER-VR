@@ -249,7 +249,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v18';let boardLines=[];
+const GAME_V='v19';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -973,11 +973,11 @@ function botAI(b,dt,time){
   b.tgt=t?t.head:null;if(!t)return;
   if(G.cfg.hs&&!b.seen&&bd>7&&!los(b.head,t.head)){ // szukający bot nie widzi przez ściany: przeszukuje mapę
     if(!b.wp||time>b.wpT||Math.hypot(b.wp.x-b.head.x,b.wp.z-b.head.z)<2){const L=G.half-3;b.wp=freeSpot((Math.random()-.5)*2*L,(Math.random()-.5)*2*L);b.wpT=time+9;}
-    tv2.set(b.wp.x-b.head.x,0,b.wp.z-b.head.z).normalize();b.yw=Math.atan2(-tv2.x,-tv2.z);botPhys(b,tv2.x,tv2.z,3.6,dt,time);return;}
+    tv2.set(b.wp.x-b.head.x,0,b.wp.z-b.head.z).normalize();b.yw=Math.atan2(-tv2.x,-tv2.z);botPhys(b,tv2.x,tv2.z,3.6*(G.cfg.hp?1.25:1),dt,time);return;}
   const dir=tv.copy(t.head).sub(b.head);dir.y=0;const dl=dir.length()||1;dir.divideScalar(dl);b.yw=Math.atan2(-dir.x,-dir.z);
   const pr=b.mode===2?[0,1]:PREF[b.ld[b.slot===1?'sec':'pri']]||[4,12],above=t.head.y-b.head.y>1.1&&dl<9;
   let want=above?1:bd>pr[1]?1:bd<pr[0]?-1:0;const str=above?0:Math.sin(time*.9+b.ph)>0?1:-1;
-  b.vel.set(dir.x*want-dir.z*str*.8,0,dir.z*want+dir.x*str*.8).multiplyScalar(3.4*(b.ld&&WP[botW(b)].spd||1)); // bot z MP7 też szybszy
+  b.vel.set(dir.x*want-dir.z*str*.8,0,dir.z*want+dir.x*str*.8).multiplyScalar(3.4*(b.ld&&WP[botW(b)].spd||1)*(G.cfg.hp?1.25:1)); // bot z MP7 też szybszy
   // ruch jak goryl: grawitacja, podskoki, wskakiwanie i wspinanie na ściany i filary
   b.vy=(b.vy||0)-9.8*dt;
   b.head.x+=b.vel.x*dt;b.head.z+=b.vel.z*dt;b.head.y+=b.vy*dt;
@@ -1065,7 +1065,7 @@ function hideAI(b,dt,time){
     b.lastP=(b.lastP||new V()).copy(b.head);b.chk=time+1;}
   // płynny obrót zamiast skakania głową
   let ty=Math.atan2(-mx,-mz),dy=ty-b.yw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.yw+=dy*Math.min(1,dt*8);
-  const sp=(b.panic>time||danger?4.5:b.calm?2.6:3.4)*(INF?1.25:1);
+  const sp=(b.panic>time||danger?4.5:b.calm?2.6:3.4)*(INF||G.cfg.hp?1.25:1);
   botPhys(b,mx,mz,sp,dt,time,true);
 }
 // ---------- goryle z płytek: skóra, mięso, kość ----------
@@ -2290,7 +2290,7 @@ function deskHands(dt){
 // ---------- fizyka małpy ----------
 const _cf=new V(),_cp=new V(),_cq=new V(),_cv=new V(),_ch=new V(),_cr=new THREE.Ray(),_dmR=new V(),_dmW=new V();
 // pulpit: płynny ruch jak w grze na komputer (WASD, Shift = sprint, Spacja = skok, W przy ścianie = wspinaczka)
-function mySpd(){const w=state==='play'&&WH&&WP[WH.w];return (w&&w.spd||1)*(state==='play'&&G.cfg&&G.cfg.inf&&me.team===0?1.25:1);} // uciekający w Infection są o 25% szybsi // MP7: szybszy ruch
+function mySpd(){const w=state==='play'&&WH&&WP[WH.w];return (w&&w.spd||1)*(state==='play'&&G.cfg&&((G.cfg.inf&&me.team===0)||G.cfg.hp)?1.25:1);} // uciekający w Infection są o 25% szybsi // MP7: szybszy ruch
 function deskMove(dt,time){
   if(paused)return;
   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),sx=(keys.KeyD?1:0)-(keys.KeyA?1:0);
