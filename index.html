@@ -249,7 +249,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v10';let boardLines=[];
+const GAME_V='v12';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -394,6 +394,7 @@ const SL=['pri','sec','mel','uti'],SLN=['BROŃ GŁÓWNA','ZAPASOWA','BLISKI DYST
 let save={own:['ak47','pistol','knife','grenade'],ld:{pri:'ak47',sec:'pistol',mel:'knife',uti:'grenade'}};
 try{const s=JSON.parse(localStorage.getItem('gr_save')||'null');if(s&&s.own&&s.ld&&s.own.every(k=>WP[k])&&SL.every(k=>WP[s.ld[k]]))save=s;}catch(e){}
 if(!COLS.includes(save.col))save.col=0xb58cff;
+if(![0,1,2].includes(save.nb))save.nb=0; // 0 = boty normalnie, 1 = bez botów w mojej drużynie, 2 = bez botów
 function persist(){try{localStorage.setItem('gr_save',JSON.stringify(save));}catch(e){}}
 // wybór koloru: zachodnia ściana lobby
 const colBtns=[];
@@ -404,6 +405,12 @@ const colBtns=[];
       x.fillStyle=c===0xe8e8ee||c===0xf2c51c?'#000':'#fff';x.textAlign='center';x.textBaseline='middle';x.font='800 '+((h*.24)|0)+'px sans-serif';x.fillText(COLN[i],w/2,h/2,w-40);});
     b.rotation.y=Math.PI/2;b.position.set(49.03,3.4-(i/4|0)*.75,-1.8+(i%4)*1.2);scene.add(b);btns.push(b);colBtns.push(b);
   });
+}
+// przełączniki botów
+const nbBtns=[];
+for(const [k,x,t] of [[2,-1.3,'BEZ BOTÓW'],[1,1.3,'BEZ BOTÓW Z DRUŻYNY']]){
+  const b=mkBtn(2.4,.5,'nb:'+k,(c,w,h)=>{const on=save.nb===k;lab(c,w,h,on?'#2e9d5b':'#3a2f55',t,on?'WŁĄCZONE':'wyłączone');});
+  b.position.set(60+x,.5,-10.97);scene.add(b);btns.push(b);nbBtns.push(b);
 }
 const prevE={bd:null,col:-1,head:new V(50.4,1.4,3.6),yw:-Math.PI/2,lh:new V(),rh:new V()};
 function lobbyPreview(){
@@ -1757,7 +1764,8 @@ function finishVote(){
 function startMatch(mkey,order,seed,solo){
   clearEnts();clearItems();
   G.joinT=0;
-  if(MODES[mkey].hs){const r=seeded(seed*31+7),k=(r()*order.length)|0;order=order.map((o,i)=>({id:o.id,team:i===k?1:0}));} // 1 szukający (drużyna 1), reszta się chowa
+  if(MODES[mkey].hs&&!G.hsFix){const r=seeded(seed*31+7),k=(r()*order.length)|0;order=order.map((o,i)=>({id:o.id,team:i===k?1:0}));} // 1 szukający (drużyna 1), reszta się chowa
+  G.hsFix=0;
   Object.assign(G,{cfg:MODES[mkey],order,seed,wins:[0,0],round:0,over:false,over2:false,K:{},thaw:0,nextNet:0});
   me.team=(order.find(x=>x.id===me.id)||{team:0}).team;myKb={};myHits={};seenH={};seenKb={};
   G.host=solo?me.id:(G.hostId||null);G.bh={};G.bkb={};G.bsh={};G.seenHB={};G.seenBH={};G.seenBKB={};G.bshN={};
@@ -1794,7 +1802,10 @@ async function toLobby(){
 }
 function startSolo(mkey){
   const M=MODES[mkey];me.id=meId();state='joining';
-  const ids=[];for(let i=0;i<M.need;i++)ids.push(i?'b'+i:me.id);const sd=Math.floor(Math.random()*1e6),order=assignTeams(ids,sd,M.tm);
+  const sd=Math.floor(Math.random()*1e6);let order;
+  if(save.nb===1&&M.hs){const h=hsNoMates([me.id],M);order=[{id:me.id,team:h.tt[me.id]}].concat(h.bots.map(([id,team])=>({id,team})));G.hsFix=1;}
+  else if(save.nb===1&&M.tm&&!M.hs&&!M.solo){order=[{id:me.id,team:0}];for(let i=1;i<=M.need/2;i++)order.push({id:'b'+i,team:1});} // bez botów w mojej drużynie: sam na pełną drużynę botów
+  else{const ids=[];for(let i=0;i<M.need;i++)ids.push(i?'b'+i:me.id);order=assignTeams(ids,sd,M.tm);}
   if(room)room.presence({q:null});G.mroom=null;
   startMatch(mkey,order,sd,true);
 }
@@ -1802,7 +1813,7 @@ async function joinMatch(go){
   if(state!=='queue'&&!(state==='lobby'&&party))return;state='joining';G.joinT=performance.now()/1000;lastGo=go.id;me.id=meId();
   try{await room.presence({q:null});G.mroom=await room.join('m-'+go.id);}
   catch(e){G.mroom=null;if(party){state='lobby';say('Nie udało się połączyć z meczem',2);return;}startSolo(go.m);return;}
-  G.hostId=go.host||null;
+  G.hostId=go.host||null;G.hsFix=go.hsFix?1:0;
   const order=go.tt?go.to.map(id=>({id,team:go.tt[id]})):assignTeams(go.to,go.seed,MODES[go.m].tm);
   if(go.bots)for(const [id,team] of go.bots)order.push({id,team});
   startMatch(go.m,order,go.seed,false);
@@ -1813,6 +1824,9 @@ function press(key){
   if(key.startsWith('shop:')){if(state==='lobby')shopPress(key.slice(5));return;}
   if(key.startsWith('sel:')){selPress(key);return;}
   if(key.startsWith('party:')||key.startsWith('pk:')){partyPress(key);return;}
+  if(key.startsWith('nb:')){if(state!=='lobby')return;const k=+key.slice(3);save.nb=save.nb===k?0:k;persist();for(const b of nbBtns)b.userData.paint();
+    say(save.nb===2?'Bez botów: WŁĄCZONE':save.nb===1?'Bez botów z drużyny: WŁĄCZONE':'Boty: normalnie',2);
+    if(party&&room&&partyLeader()!==meId())say('Ustawienie botów w party wybiera lider',2.5);return;}
   const inP=party&&room,lead=!inP||partyLeader()===meId();
   if(state==='queue'){if(key==='cancel'){if(!lead){say('Tylko lider party może anulować',2);return;}state='lobby';if(room)room.presence({q:null,pq:null});drawBoard(['Anulowano wyszukiwanie',netTxt]);}return;}
   if(state!=='lobby'||key==='cancel'||!MODES[key])return;
@@ -1821,6 +1835,11 @@ function press(key){
     const M=MODES[key],mem=partyMembers(),n=mem.length;
     if(M.solo){say('1v1 z botem niedostępne w party',2.5);return;}
     if(!lead){say('Tryb wybiera lider party',2);return;}
+    if(n>1&&save.nb===2){ // bez botów: party gra między sobą od razu (np. 3 osoby w 2v2 = 2 na 1)
+      const ids=mem.map(p=>p.peer).sort(()=>Math.random()-.5),tt={};ids.forEach((id,i)=>tt[id]=M.tm&&!M.hs?(i<Math.ceil(ids.length/2)?0:1):i);
+      const go={id:Math.random().toString(36).slice(2,8),m:key,to:ids,tt,host:meId(),seed:Math.floor(Math.random()*1e6)};
+      state='queue';qmode=key;room.presence({go});setTimeout(()=>room&&room.presence({go:null}),7000);joinMatch(go);return;
+    }
     if(n>1&&n===M.need){ // całe party = cały mecz: grają przeciwko sobie
       const ids=mem.map(p=>p.peer),go={id:Math.random().toString(36).slice(2,8),m:key,to:ids,seed:Math.floor(Math.random()*1e6)};
       state='queue';qmode=key;room.presence({go});setTimeout(()=>room&&room.presence({go:null}),7000);joinMatch(go);return;
@@ -1828,8 +1847,9 @@ function press(key){
     if(M.tm&&!M.hs&&n>M.need/2){say('Party ('+n+' os.) za duże na '+M.n,2.5);return;}
     if(!M.tm&&n>M.need){say('Party za duże na '+M.n,2.5);return;}
   }
+  if(!MODES[key].solo&&!room&&save.nb===2){say('Bez botów potrzebujesz innych graczy (online)',2.5);return;}
   if(MODES[key].solo||!room){startSolo(key);return;}
-  state='queue';qmode=key;qStart=performance.now()/1000;room.presence({q:key,qt:Date.now(),pq:inP?party.code:null});mmTick();
+  state='queue';qmode=key;qStart=performance.now()/1000;room.presence({q:key,qt:Date.now(),pq:inP?party.code:null,nb:save.nb});mmTick();
 }
 function mmTick(){
   if(!room)return;
@@ -1843,7 +1863,7 @@ function mmTick(){
   me.id=myId;
   const w=performance.now()/1000-qStart,M=MODES[qmode];
   const ps=all.filter(p=>p.kind==='viewer'&&p.presence&&p.presence.q===qmode).sort((a,b)=>a.peer<b.peer?-1:1);
-  drawBoard(['Szukam graczy: '+M.n+(party?'  (party: '+partyMembers().length+' os.)':''),'W kolejce: '+ps.length+' / '+M.need+'   ('+Math.floor(w)+' s)',party?'Party gra razem. Po 12 s start z botami.':'Po 12 s start z tym, co jest. Sam: z botami.']);
+  drawBoard(['Szukam graczy: '+M.n+(party?'  (party: '+partyMembers().length+' os.)':''),'W kolejce: '+ps.length+' / '+M.need+'   ('+Math.floor(w)+' s)',save.nb===2?'Bez botów: czekam na innych graczy':party?'Party gra razem. Po 12 s start z botami.':'Po 12 s start z tym, co jest. Sam: z botami.']);
   if(ps.length&&ps[0].peer===myId){
     const sel=pickUnits(ps,all,M,false);
     if(sel){
@@ -1851,11 +1871,32 @@ function mmTick(){
       room.presence({go});setTimeout(()=>room&&room.presence({go:null}),7000);joinMatch(go);return;
     }
     if(w>12){const g=botFill(ps,all,M,myId);if(g){room.presence({go:g});setTimeout(()=>room&&room.presence({go:null}),7000);joinMatch(g);return;}}
-    if(w>12&&!party)startSolo(qmode);
-  }else if(w>24&&!party)startSolo(qmode);
+    if(w>12&&!party&&save.nb!==2)startSolo(qmode);
+  }else if(w>24&&!party&&save.nb!==2)startSolo(qmode);
 }
 // party czeka >12 s: gracze z kolejki + boty (liczone przez tego, kto tworzy mecz)
+// chowany + „bez botów z drużyny”: losujemy szukającego spośród ludzi i jednego bota;
+// gdy szuka bot – chowają się tylko ludzie; gdy szuka człowiek – boty chowają się tylko wtedy, gdy jest jedynym człowiekiem
+function hsNoMates(ids,M){
+  const k=(Math.random()*(ids.length+1))|0,tt={},bots=[];
+  if(k===ids.length){ids.forEach(id=>tt[id]=0);bots.push(['b1',1]);}
+  else{ids.forEach((id,i)=>tt[id]=i===k?1:0);if(ids.length===1)for(let i=1;i<M.need;i++)bots.push(['b'+i,0]);}
+  return {tt,bots};
+}
+function nbOf(ps,id){const p=ps.find(q=>q.peer===id);if(!p)return 0;const c=p.presence.pq;let n=p.presence.nb|0;
+  if(c)for(const q of ps)if(q.presence.pq===c)n=Math.max(n,q.presence.nb|0);return n;}
+function noBotsMatch(ps,all,M,myId){ // „bez botów”: start z tymi, którzy są, drużyny mogą być nierówne
+  const units=[],by={};
+  for(const p of ps){const c=p.presence.pq;if(c){if(!by[c]){by[c]=[];units.push(by[c]);}by[c].push(p.peer);}else units.push([p.peer]);}
+  const ready=units.filter(u=>{const c=ps.find(p=>p.peer===u[0]).presence.pq;return !c||all.filter(p=>p.presence&&p.presence.pt===c).length<=u.length;});
+  const L=[];for(const u of ready.sort((a,b)=>b.length-a.length))if(L.flat().length+u.length<=M.need)L.push(u);
+  const ids=L.flat();if(ids.length<2)return null;const sel={};
+  if(M.tm&&!M.hs){if(L.length<2)return null;const T=[0,0];for(const u of L){const k=T[0]<=T[1]?0:1;u.forEach(id=>sel[id]=k);T[k]+=u.length;}}
+  else ids.forEach((id,i)=>sel[id]=i);
+  return {id:Math.random().toString(36).slice(2,8),m:qmode,to:ids,tt:sel,host:myId,seed:Math.floor(Math.random()*1e6)};
+}
 function botFill(ps,all,M,myId){
+  if(ps.some(p=>(p.presence.nb|0)===2))return noBotsMatch(ps,all,M,myId);
   let sel=pickUnits(ps,all,M,true)||null;
   if(!sel){ // tylko party (i ewentualnie inni) po jednej stronie
     if(!party)return null;
@@ -1864,8 +1905,11 @@ function botFill(ps,all,M,myId){
     if(mem.length<all.filter(p=>p.presence&&p.presence.pt===code).length)return null; // czekamy, aż całe party wejdzie do kolejki
     mem.forEach((id,i)=>r[id]=M.tm&&!M.hs?0:i);sel=r;
   }
+  if(M.hs&&Object.keys(sel).some(id=>nbOf(ps,id)>=1)){const ids=Object.keys(sel),h=hsNoMates(ids,M);
+    return {id:Math.random().toString(36).slice(2,8),m:qmode,to:ids,tt:h.tt,bots:h.bots,hsFix:1,host:myId,seed:Math.floor(Math.random()*1e6)};}
   const ids=Object.keys(sel),bots=[];let n=1;
-  if(M.tm&&!M.hs){const cnt=[0,0];ids.forEach(id=>cnt[sel[id]]++);for(const t of [0,1])while(cnt[t]<M.need/2){bots.push(['b'+(n++),t]);cnt[t]++;}}
+  if(M.tm&&!M.hs){const cnt=[0,0],noT=[false,false];ids.forEach(id=>{cnt[sel[id]]++;if(nbOf(ps,id)>=1)noT[sel[id]]=true;}); // „bez botów z drużyny”
+    for(const t of [0,1])if(!noT[t])while(cnt[t]<M.need/2){bots.push(['b'+(n++),t]);cnt[t]++;}}
   else{while(ids.length+bots.length<M.need)bots.push(['b'+(n++),ids.length+bots.length]);}
   if(!bots.length)return null;
   return {id:Math.random().toString(36).slice(2,8),m:qmode,to:ids,tt:sel,bots,host:myId,seed:Math.floor(Math.random()*1e6)};
