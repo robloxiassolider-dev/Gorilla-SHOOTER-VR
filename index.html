@@ -235,21 +235,21 @@ function collide(p,r,out){
 
 // ---------- tryby i lobby ----------
 const MODES={'1v1':{n:'1v1',need:2,tm:2},'2v2':{n:'2v2',need:4,tm:2},'3v3':{n:'3v3',need:6,tm:2},'4v4':{n:'4v4',need:8,tm:2},
-  dm:{n:'Deathmatch',need:4,tm:0},hs:{n:'Hide & Seek',need:8,tm:2,hs:1},bot:{n:'1v1 z botem',need:2,tm:2,solo:1}};
+  dm:{n:'Deathmatch',need:4,tm:0},hs:{n:'Hide & Seek',need:8,tm:2,hs:1},inf:{n:'Infection',need:11,tm:2,hs:1,inf:1},bot:{n:'1v1 z botem',need:2,tm:2,solo:1}};
 function tex(txt,bg,w,h,fs){
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
   x.fillStyle=bg;x.fillRect(0,0,w,h);x.fillStyle='#fff';x.font='800 '+fs+'px sans-serif';x.textAlign='center';x.textBaseline='middle';
   x.fillText(txt,w/2,h/2);return new THREE.CanvasTexture(c);
 }
 const btns=[];
-for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1.3,2.5],['dm',-1.3,1.8],['bot',1.3,1.8],['hs',-1.3,1.1],['cancel',1.3,1.1]]){
+for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1.3,2.5],['dm',-1.3,1.8],['bot',1.3,1.8],['hs',-1.3,1.1],['inf',1.3,1.1],['cancel',0,.45]]){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(2.2,.6),new THREE.MeshBasicMaterial({map:tex(k==='cancel'?'Anuluj':MODES[k].n,k==='cancel'?'#555':'#d63a78',440,120,48),fog:false}));
   m.position.set(60+x,y,-10.97);m.userData.key=k;scene.add(m);btns.push(m);
 }
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v12';let boardLines=[];
+const GAME_V='v13';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -325,6 +325,7 @@ Object.assign(WP,{
   grenade:{n:'Granat',s:3,price:0,rate:1,pel:0,util:'grenade',fuse:2.2,tr:0xff8a3d,bz:.3},
   flash:{n:'Flashbang',s:3,price:150,rate:1,pel:0,util:'flash',fuse:1.2,tr:0xffffff,bz:.3},
   smoke:{n:'Dym',s:3,price:150,rate:1,pel:0,util:'smoke',fuse:1,tr:0x9a9aa8,bz:.3},
+  ar15:{n:'AR-15',s:0,price:900,mag:22,rt:2,rate:.17,dmg:18.5,hm:40/18.5,pel:1,sp:.016,tr:0xffe08a,bz:.45}, // wolniejszy od AK, 18,5 w ciało, 40 w głowę
   aug:{n:'AUG',s:0,price:950,mag:25,rt:2.4,rate:.09,dmg:14.35,dmgR:[13.7,15],pel:1,sp:.014,tr:0xb9f27a,bz:.4}, // jak AK: celniejszy i szybszy, ale słabszy i dłużej się ładuje
   p90:{n:'P90',s:0,price:600,mag:50,rt:2.1,rate:.06,dmg:6.35,dmgR:[4,8.7],pel:1,sp:.032,tr:0xc8ff8f,bz:.2}, // ogromny magazynek, słabe pojedyncze kule
   mp7:{n:'MP7',s:0,price:550,mag:23,rt:1.5,rate:.07,dmg:8.6,dmgR:[7,10.2],pel:1,sp:.028,tr:0x8fe0ff,bz:.22,spd:1.2}, // lekki: z nim biegasz o 20% szybciej
@@ -410,7 +411,7 @@ const colBtns=[];
 const nbBtns=[];
 for(const [k,x,t] of [[2,-1.3,'BEZ BOTÓW'],[1,1.3,'BEZ BOTÓW Z DRUŻYNY']]){
   const b=mkBtn(2.4,.5,'nb:'+k,(c,w,h)=>{const on=save.nb===k;lab(c,w,h,on?'#2e9d5b':'#3a2f55',t,on?'WŁĄCZONE':'wyłączone');});
-  b.position.set(60+x,.5,-10.97);scene.add(b);btns.push(b);nbBtns.push(b);
+  b.position.set(60+x*2,.45,-10.97);scene.add(b);btns.push(b);nbBtns.push(b);
 }
 const prevE={bd:null,col:-1,head:new V(50.4,1.4,3.6),yw:-Math.PI/2,lh:new V(),rh:new V()};
 function lobbyPreview(){
@@ -465,8 +466,8 @@ const shopBtns=[];
   const cnt=[0,0,0,0];
   for(const id in WP){
     const c=WP[id];
-    const b=mkBtn(2.6,.34,'shop:'+id,(x,w,h)=>{const own=save.own.includes(id),eq=save.ld[SL[c.s]]===id;lab(x,w,h,own?'#2e9d5b':'#d63a78',c.n,own?'MASZ':'GRATIS (cena '+c.price+' 🔑)');});
-    b.rotation.y=-Math.PI/2;b.position.set(70.97,4.12-cnt[c.s]++*.37,-4.5+c.s*3);scene.add(b);btns.push(b);shopBtns.push(b);
+    const b=mkBtn(2.6,.31,'shop:'+id,(x,w,h)=>{const own=save.own.includes(id),eq=save.ld[SL[c.s]]===id;lab(x,w,h,own?'#2e9d5b':'#d63a78',c.n,own?'MASZ':'GRATIS (cena '+c.price+' 🔑)');});
+    b.rotation.y=-Math.PI/2;b.position.set(70.97,4.12-cnt[c.s]++*.34,-4.5+c.s*3);scene.add(b);btns.push(b);shopBtns.push(b);
   }
   SLN.forEach((t,i)=>{const hd=mkBtn(2.6,.5,'x',(x,w,h)=>lab(x,w,h,'#1a0f2e',t,''));hd.rotation.y=-Math.PI/2;hd.position.set(70.97,4.6,-4.5+i*3);scene.add(hd);});
   const tt=mkBtn(8,.6,'x',(x,w,h)=>lab(x,w,h,'#1a0f2e','SKLEP: klucze 🔑, zakupy na razie GRATIS',''));tt.rotation.y=-Math.PI/2;tt.position.set(70.97,5.4,0);scene.add(tt);
@@ -529,6 +530,8 @@ function model1(t){
   else if(t==='knife'){A(.02,.03,.1,0,0,0,0x2b2b36);A(.01,.04,.22,0,0,-.16,0xdde2ee);}
   else if(t==='bat'){A(.03,.03,.1,0,0,0,0x6b4a2f);A(.06,.06,.6,0,0,-.35,0xc89a5a);}
   else if(t==='katana'){A(.025,.03,.14,0,0,0,0x222233);A(.04,.01,.05,0,0,-.08,0xffd23f);A(.012,.05,.75,0,0,-.46,0xeef2ff);}
+  else if(t==='ar15'){A(.045,.08,.3,0,0,-.08,0x22252b);A(.022,.022,.26,0,.01,-.36,0x15161a);A(.04,.045,.16,0,.005,-.27,0x2c3038);A(.018,.04,.18,0,.07,-.1,0x15161a);
+    A(.032,.12,.04,0,-.09,-.11,0x15161a,.18);A(.034,.09,.04,0,-.06,.02,0x22252b,.3);A(.035,.06,.16,0,-.01,.16,0x22252b);}
   else if(t==='aug'){A(.06,.09,.42,0,0,-.05,0x5d6b4a);A(.02,.02,.2,0,.01,-.35,0x1a1a1e);A(.04,.04,.08,0,.0,-.29,0x2a2c26);A(.03,.045,.16,0,.085,-.1,0x1a1a1e);
     A(.035,.1,.04,0,-.07,-.16,0x5d6b4a,.2);A(.035,.09,.04,0,-.07,.05,0x1a1a1e,.25);A(.02,.13,.03,0,-.06,-.26,0x5d6b4a,-.35);}
   else if(t==='p90'){A(.055,.09,.34,0,0,-.05,0x2b2d30);A(.04,.03,.26,0,.06,-.06,0x6b5a2e);A(.02,.02,.06,0,.0,-.25,0x15161a);A(.035,.05,.08,0,-.065,-.12,0x2b2d30,.3);
@@ -553,7 +556,7 @@ const flashM=new THREE.Mesh(new THREE.PlaneGeometry(3,3),new THREE.MeshBasicMate
 flashM.position.z=-.3;flashM.renderOrder=11;flashM.visible=false;camera.add(flashM);
 function useUtil(h,wp){
   if(state!=='play'||G.sel||!me.alive)return;
-  if(G.cfg.hs&&(me.team===0||clockT<G.hsRelease))return; // chowający nie mają gadżetów
+  if(G.cfg.hs&&(me.team===0||clockT<G.hsRelease||me.conv))return; // chowający i zarażeni nie mają gadżetów
   if(wp.util==='medkit'){if(me.uc>0&&me.hp<100){me.uc--;me.hp=Math.min(100,me.hp+50);say('+50 HP',1.5);if(G.mroom)G.mroom.presence({hp:Math.round(me.hp)});}return;}
   if(me.uc<=0){say('Brak gadżetów',1.2);return;}
   me.uc--;
@@ -827,7 +830,7 @@ function tone(dest,t,type,f0,f1,a0,dec){
   const c=SND.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dec);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a0,t+.004);g.gain.exponentialRampToValueAtTime(.0008,t+dec);o.connect(g);g.connect(dest);o.start(t);o.stop(t+dec+.05);
 }
-const GUN={pistol:[2600,.14,.7,.3,.9],ak47:[3000,.17,.85,.4,.9],uzi:[3600,.1,.45,.3,.65],mpistol:[3800,.09,.4,.3,.6],glock:[3300,.1,.5,.35,.7],
+const GUN={pistol:[2600,.14,.7,.3,.9],ar15:[2700,.17,.95,.42,.95],ak47:[3000,.17,.85,.4,.9],uzi:[3600,.1,.45,.3,.65],mpistol:[3800,.09,.4,.3,.6],glock:[3300,.1,.5,.35,.7],
   shotgun:[1700,.38,1.3,.3,1.2],sniper:[4800,.6,1.2,1,1.35],needle:[6000,.16,.45,.7,.8],mp5:[3300,.11,.55,.3,.7],mp7:[3700,.09,.45,.32,.62],p90:[3900,.08,.4,.28,.6],aug:[3200,.15,.75,.38,.85],cz:[2500,.15,.78,.32,.95],superp:[1900,.32,1.15,.55,1.15],revolver:[2200,.3,1.05,.5,1.1]};
 function sfx(name,pos,o){
   const c=SND.ctx;if(!c||c.state!=='running')return;
@@ -866,10 +869,10 @@ function sfx(name,pos,o){
 function sfx2(d,t,name){if(name==='bone'){nz(d,t,.04,'highpass',1800,1800,.7,1,.04);nz(d,t+.012,.07,'bandpass',2600,1900,9,.8,.07);}}
 // ---------- boty: ekwipunek, przełączanie broni, walka ----------
 const pickW=list=>{let r=Math.random()*list.reduce((a,x)=>a+x[1],0);for(const [k,w] of list){r-=w;if(r<=0)return k;}return list[0][0];};
-const BOT_PRI=[['ak47',.16],['aug',.12],['m4a1',.09],['mp5',.1],['mp7',.1],['p90',.11],['uzi',.08],['shotgun',.13],['sniper',.08],['needle',.14],['rpg',.06]],BOT_SEC=[['pistol',.19],['cz',.19],['glock',.17],['mpistol',.17],['revolver',.13],['superp',.15]];
+const BOT_PRI=[['ak47',.15],['ar15',.11],['aug',.11],['m4a1',.09],['mp5',.1],['mp7',.1],['p90',.11],['uzi',.08],['shotgun',.13],['sniper',.08],['needle',.14],['rpg',.06]],BOT_SEC=[['pistol',.19],['cz',.19],['glock',.17],['mpistol',.17],['revolver',.13],['superp',.15]];
 const BOT_MEL=[['knife',.4],['bat',.3],['katana',.3]],BOT_UTI=[['grenade',.4],['flash',.2],['smoke',.15],['medkit',.25]];
 // preferowany dystans do celu dla każdej broni
-const PREF={ak47:[5,14],m4a1:[5,16],uzi:[3,9],shotgun:[0,7],sniper:[13,30],needle:[9,28],mp5:[3,12],mp7:[2,10],p90:[2,11],aug:[6,18],rpg:[7,18],pistol:[3,11],cz:[3,13],superp:[3,14],mpistol:[2,8],glock:[3,10],revolver:[4,14],knife:[0,1],bat:[0,1.2],katana:[0,1.4]};
+const PREF={ak47:[5,14],ar15:[6,18],m4a1:[5,16],uzi:[3,9],shotgun:[0,7],sniper:[13,30],needle:[9,28],mp5:[3,12],mp7:[2,10],p90:[2,11],aug:[6,18],rpg:[7,18],pistol:[3,11],cz:[3,13],superp:[3,14],mpistol:[2,8],glock:[3,10],revolver:[4,14],knife:[0,1],bat:[0,1.2],katana:[0,1.4]};
 function botLoadout(b,fresh){
   const roll=()=>({pri:pickW(BOT_PRI),sec:pickW(BOT_SEC),mel:pickW(BOT_MEL),uti:pickW(BOT_UTI)});
   if(!b.ld)b.ld=roll();
@@ -948,6 +951,9 @@ function botWeaponModel(b,time){
 }
 function botAI(b,dt,time){
   if(!b.ld)botLoadout(b,true);
+  if(!b.alive&&G.cfg.inf&&b.team===0){b.rt=(b.rt===undefined?3:b.rt)-dt;if(b.rt<=0){ // złapany bot wraca jako zarażony
+    const L=G.half-4,sp=freeSpot((Math.random()-.5)*2*L,(Math.random()-.5)*2*L);b.team=1;b.alive=true;b.hp=100;b.head.set(sp.x,1.4,sp.z);b.vy=0;
+    b.ld={pri:'ak47',sec:'ak47',mel:'knife',uti:'grenade'};b.am={ak47:30};b.slot=0;b.mode=0;b.modeT=1e9;b.melOk=false;b.uc=0;b.rl=0;b.wp=null;}return;}
   if(!b.alive){if(!G.cfg.tm){b.rt-=dt;if(b.rt<=0){b.alive=true;b.hp=100;const s=randSpawn();b.head.set(s.x,1.4,s.z);botLoadout(b,false);}}return;}
   if(time<G.thaw){b.head.y=1.3;b.vy=0;return;} // boty czekają, aż gracz wybierze broń
   if(G.cfg.hs){if(b.team===1&&clockT<G.hsRelease){b.head.y=1.3;b.vy=0;return;}if(b.team===0){hideAI(b,dt,time);return;}}
@@ -1026,7 +1032,7 @@ function hideAI(b,dt,time){
   if(!b.chk||time>b.chk){if(b.lastP&&b.lastP.distanceTo(b.head)<.6&&dl>1.2){b.stuck=(b.stuck||0)+1;b.detour=time+1.1;b.dside=Math.random()<.5?1:-1;if(b.stuck>3){b.hide=pick(!!seen);b.stuck=0;}}else if(b.lastP&&b.lastP.distanceTo(b.head)>1.5)b.stuck=0;
     b.lastP=(b.lastP||new V()).copy(b.head);b.chk=time+1;}
   let mx=dx/dl,mz=dz/dl;if(b.detour>time){const sx=-mz*b.dside,sz=mx*b.dside;mx=sx*.85+mx*.15;mz=sz*.85+mz*.15;}
-  b.yw=Math.atan2(-mx,-mz);botPhys(b,mx,mz,seen?4.4:3.6,dt,time,true);
+  b.yw=Math.atan2(-mx,-mz);botPhys(b,mx,mz,(seen?4.4:3.6)*(G.cfg.inf?1.25:1),dt,time,true);
 }
 // ---------- goryle z płytek: skóra, mięso, kość ----------
 const rags=[],chunks=[],gp=new V(),gn=new V(),tmpR=new V(),tmpR2=new V(),DOWN=new V(0,-1,0);
@@ -1782,8 +1788,9 @@ function newRound(){
   for(const e of ents)if(e.bot){e.hp=100;e.alive=true;const s=spawnPos(e.id);e.head.set(s.x,1.4,s.z);e.cd=1.5+Math.random();botLoadout(e,Math.random()<.45);} // 45% szans na zmianę broni po rundzie
   if(G.mroom)G.mroom.presence({hp:100,a:1});
   if(G.cfg.hs){ // chowany: bez wyboru broni, szukający stoi 12 s w ciemności
-    G.thaw=clockT+.5;G.grace=clockT+3;G.hsRelease=clockT+12;G.hsEnd=G.hsRelease+120;G.sel=false;selG.visible=false;G.lock=me.team===1?G.lock:null;
+    const INF=G.cfg.inf;G.thaw=clockT+.5;G.grace=clockT+3;G.hsRelease=clockT+(INF?7:12);G.hsEnd=G.hsRelease+(INF?150:120);G.sel=false;selG.visible=false;G.lock=me.team===1?G.lock:null;G.infSel=0;me.conv=0;
     for(const e of ents)if(e.bot){e.hide=null;e.wp=null;e.lastP=null;e.stuck=0;e.detour=0;}
+    if(INF){say(me.team===1?'GONISZ! Za 7 s wybierzesz broń':'UCIEKAJ! Jesteś szybszy. Goniący budzi się za 7 s',4);return;}
     say(me.team===1?'SZUKASZ! Za 12 s ruszasz na łowy':'CHOWAJ SIĘ! Szukający rusza za 12 s',4);return;
   }
   say(G.cfg.tm?'Runda '+G.round+' – wybierz ekwipunek':'Deathmatch – start',2.5);
@@ -2109,8 +2116,9 @@ const _sf=new V(),_sr2=new V();
 function hsAlive(){const L=[];if(me.alive&&me.team===0)L.push(me.id);for(const e of ents)if(e.alive&&e.team===0&&!e.lob)L.push(e.id);return L;}
 function hsHud(){const tot=G.order.filter(o=>o.team===0).length,al=hsAlive().length,t=clockT<G.hsRelease?'start za '+Math.ceil(G.hsRelease-clockT)+' s':Math.max(0,Math.ceil(G.hsEnd-clockT));
   const tt=typeof t==='number'?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):t;
-  return [(me.team===1?'SZUKASZ':'CHOWASZ SIĘ')+' · '+tt,'HP '+Math.max(0,Math.round(me.hp))+(me.alive?'':(spec?' (obserwujesz)':' (złapany)')),
-    (me.team===1?WP[WH.w].n+(WP[WH.w].mag?' '+(WH.rl>clockT?'ŁADUJĘ…':ammoOf(WH.w)+'/'+WP[WH.w].mag):'')+' · ':'')+'Ukryci: '+al+'/'+tot];}
+  const role=G.cfg.inf?(me.team===1?(me.conv?'ZARAŻONY':'GONISZ'):'UCIEKASZ'):(me.team===1?'SZUKASZ':'CHOWASZ SIĘ');
+  return [role+' · '+tt,'HP '+Math.max(0,Math.round(me.hp))+(me.alive?'':(spec?' (obserwujesz)':' (złapany)')),
+    (me.team===1?WP[WH.w].n+(WP[WH.w].mag?' '+(WH.rl>clockT?'ŁADUJĘ…':ammoOf(WH.w)+'/'+WP[WH.w].mag):'')+' · ':'')+(G.cfg.inf?'Ocaleni: ':'Ukryci: ')+al+'/'+tot];}
 function playStep(dt,time){
   me.head.copy(camera.position).add(rig.position);
   if(G.sel&&time>G.thaw){G.sel=false;} // reszta rusza, a Ty stoisz, dopóki nie skończysz wyboru
@@ -2124,6 +2132,17 @@ function playStep(dt,time){
   
   if(G.over){if(time>G.back)toLobby();return;}
   if(G.cfg.hs){
+    if(G.cfg.inf){
+      if(me.team===1&&!me.conv&&!G.infSel&&clockT>=G.hsRelease&&me.alive){G.infSel=1;G.lock=rig.position.clone();applyLoadout(true);G.sel=true;buildSel(0);} // goniący budzi się i wybiera broń
+      if(!me.alive&&me.team===0&&!G.over){me.rt-=dt;if(me.rt<=0){ // złapany: wraca jako zarażony tylko z AK-47
+        const L=G.half-4,sp=freeSpot((Math.random()-.5)*2*L,(Math.random()-.5)*2*L);rig.position.set(sp.x,0,sp.z);vel.set(0,0,0);
+        me.team=1;me.conv=1;me.hp=100;me.alive=true;AM={};WH.ld={pri:'ak47',sec:'ak47',mel:'ak47',uti:'ak47'};equipSlot(WH,0);me.uc=0;
+        if(G.mroom)G.mroom.presence({t:1,hp:100,a:1});say('ZARAŻONY! Przegrałeś, ale możesz pomagać łapać (tylko AK-47)',4);}}
+      if(time>G.grace){const al=hsAlive(),orig=(G.order.find(o=>o.team===1)||{}).id;
+        if(!al.length)endMatch(orig===me.id?'ZWYCIĘSTWO! Wszyscy zarażeni':'PORAŻKA – wszyscy zostali zarażeni',['id',orig]);
+        else if(clockT>G.hsEnd)endMatch(al.includes(me.id)?'ZWYCIĘSTWO! Przetrwałeś':'PORAŻKA – ktoś przetrwał',['hs',al]);}
+      return;
+    }
     if(time>G.grace){const al=hsAlive();
       if(!al.length)endMatch(me.team===1?'ZWYCIĘSTWO! Znalazłeś wszystkich':'PORAŻKA – szukający znalazł wszystkich',['t',1]);
       else if(clockT>G.hsEnd)endMatch(al.includes(me.id)?'ZWYCIĘSTWO! Przetrwałeś':me.team===1?'PORAŻKA – ktoś się ukrył':'PORAŻKA – zostałeś znaleziony',['hs',al]);}
@@ -2176,7 +2195,7 @@ function deskHands(dt){
 // ---------- fizyka małpy ----------
 const _cf=new V(),_cp=new V(),_cq=new V(),_cv=new V(),_ch=new V(),_cr=new THREE.Ray(),_dmR=new V(),_dmW=new V();
 // pulpit: płynny ruch jak w grze na komputer (WASD, Shift = sprint, Spacja = skok, W przy ścianie = wspinaczka)
-function mySpd(){const w=state==='play'&&WH&&WP[WH.w];return w&&w.spd||1;} // MP7: szybszy ruch
+function mySpd(){const w=state==='play'&&WH&&WP[WH.w];return (w&&w.spd||1)*(state==='play'&&G.cfg&&G.cfg.inf&&me.team===0?1.25:1);} // uciekający w Infection są o 25% szybsi // MP7: szybszy ruch
 function deskMove(dt,time){
   if(paused)return;
   const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),sx=(keys.KeyD?1:0)-(keys.KeyA?1:0);
@@ -2274,7 +2293,7 @@ function step(dt,time){
   lobbyNet(dt,time);
   if(time>hudT){
     hudT=time+.25;
-    setHud(state==='play'&&G.cfg.hs?['Hide & Seek'].concat(hsHud()):state==='play'?[G.cfg.n,G.cfg.tm?'Rundy '+G.wins[me.team]+' : '+G.wins[1-me.team]+' (do 3)':'Zabójstwa '+killsOf(me.id)+' / 10','HP '+Math.max(0,Math.round(me.hp))+(me.alive?'':(spec?' (obserwujesz, spust = następny)':' (martwy)'))+'  '+WP[WH.ld.uti].n+' x'+me.uc,WP[WH.w].n+(WP[WH.w].mag?' '+(WH.rl>clockT?'ŁADUJĘ…':ammoOf(WH.w)+'/'+WP[WH.w].mag):'')]:state==='queue'?['Szukam graczy…']:state==='vote'?['Głosowanie na mapę','Celuj i wciśnij spust']:['Lobby','Celuj i wciśnij spust']);
+    setHud(state==='play'&&G.cfg.hs?[G.cfg.n].concat(hsHud()):state==='play'?[G.cfg.n,G.cfg.tm?'Rundy '+G.wins[me.team]+' : '+G.wins[1-me.team]+' (do 3)':'Zabójstwa '+killsOf(me.id)+' / 10','HP '+Math.max(0,Math.round(me.hp))+(me.alive?'':(spec?' (obserwujesz, spust = następny)':' (martwy)'))+'  '+WP[WH.ld.uti].n+' x'+me.uc,WP[WH.w].n+(WP[WH.w].mag?' '+(WH.rl>clockT?'ŁADUJĘ…':ammoOf(WH.w)+'/'+WP[WH.w].mag):'')]:state==='queue'?['Szukam graczy…']:state==='vote'?['Głosowanie na mapę','Celuj i wciśnij spust']:['Lobby','Celuj i wciśnij spust']);
   }
 }
 function effects(dt){
