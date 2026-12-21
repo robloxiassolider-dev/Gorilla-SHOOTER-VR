@@ -249,7 +249,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v14';let boardLines=[];
+const GAME_V='v15';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -810,6 +810,7 @@ function audioInit(){
 const _lf=new V(),_lu=new V(),_lp=new V();
 function audioListener(){
   const c=SND.ctx;if(!c)return;const L=c.listener;camera.getWorldPosition(_lp);camera.getWorldDirection(_lf);_lu.set(0,1,0).applyQuaternion(camera.getWorldQuaternion(_qq));
+  if(!isFinite(_lp.x+_lp.y+_lp.z+_lf.x+_lf.y+_lf.z+_lu.x+_lu.y+_lu.z))return; // chwilowo zła kamera (np. przy przełączaniu obserwowanego)
   if(L.positionX){L.positionX.value=_lp.x;L.positionY.value=_lp.y;L.positionZ.value=_lp.z;L.forwardX.value=_lf.x;L.forwardY.value=_lf.y;L.forwardZ.value=_lf.z;L.upX.value=_lu.x;L.upY.value=_lu.y;L.upZ.value=_lu.z;}
   else{L.setPosition(_lp.x,_lp.y,_lp.z);L.setOrientation(_lf.x,_lf.y,_lf.z,_lu.x,_lu.y,_lu.z);}
 }
@@ -992,6 +993,7 @@ function botAI(b,dt,time){
 
 // ruch bota jak goryl w zadanym kierunku (używany w chowanym)
 function botPhys(b,dx,dz,sp,dt,time,noClimb){
+  if(!isFinite(dx)||!isFinite(dz)){dx=0;dz=0;}if(!isFinite(b.head.x+b.head.y+b.head.z))b.head.set(0,1.4,0);
   b.vel.set(dx*sp,0,dz*sp);b.vy=(b.vy||0)-9.8*dt;
   b.head.x+=b.vel.x*dt;b.head.z+=b.vel.z*dt;b.head.y+=b.vy*dt;
   let grounded=false,wall=null;
@@ -1009,31 +1011,56 @@ const _ha=new V(),_hb=new V(),_hc=new V();
 function hsCover(x,z){let n=0;_ha.set(x,1.2,z);for(let i=0;i<8;i++){const a=i/8*6.283;_hb.set(x+Math.cos(a)*4,1.2,z+Math.sin(a)*4);if(!los(_ha,_hb))n++;}
   _hb.set(x,6,z);if(!los(_ha,_hb))n+=2; // dach nad głową
   return n;}
+const _hp=new V(),_hq=new V();
+function hsClear(b,dx,dz,L){ // czy droga przed botem jest wolna (na wysokości kolan i klatki)
+  for(const y of [.35,.95]){_hp.set(b.head.x,b.head.y-1.3+y,b.head.z);_hq.set(_hp.x+dx*L,_hp.y,_hp.z+dz*L);if(!los(_hp,_hq))return false;}return true;}
 function hideAI(b,dt,time){
-  let s=null;for(const x of [...ents,me])if(x!==b&&x.alive&&x.team===1){s=x;break;}
-  const hunt=s&&clockT>G.hsRelease,sd=s?Math.hypot(s.head.x-b.head.x,s.head.z-b.head.z):99;
-  const seen=hunt&&sd<20&&los(_hc.copy(b.head),s.head);
+  const INF=G.cfg.inf,hunt=clockT>G.hsRelease;
+  // najbliższy goniący – ale bot wie o nim tylko, gdy go widzi albo słyszy (blisko), bez patrzenia przez ściany
+  let s=null,sd=1e9;for(const x of [...ents,me])if(x!==b&&x.alive&&x.team===1){const d=Math.hypot(x.head.x-b.head.x,x.head.z-b.head.z);if(d<sd){sd=d;s=x;}}
+  let see=false;
+  if(s&&hunt){if(sd<35&&los(_hc.copy(b.head),s.head)){see=true;b.sLast=(b.sLast||new V()).copy(s.head);b.sT=time;}
+    else if(sd<(INF?9:7)){b.sLast=(b.sLast||new V()).copy(s.head);b.sT=time;}} // słyszy kroki
+  const known=b.sLast&&time-b.sT<12?b.sLast:null,kd=known?Math.hypot(known.x-b.head.x,known.z-b.head.z):99;
+  const danger=see&&sd<(INF?26:20);
+  const taken=ents.filter(o=>o!==b&&o.bot&&o.hide).map(o=>o.hide);
   const pick=(flee)=>{let best=null,bs=-1e9;const L=G.half-3;
-    for(let i=0;i<26;i++){
-      const r=flee?8+Math.random()*22:Math.random()*60,a=Math.random()*6.283;
-      const c=flee?freeSpot(b.head.x+Math.cos(a)*r,b.head.z+Math.sin(a)*r):freeSpot((Math.random()-.5)*2*L,(Math.random()-.5)*2*L);
+    for(let i=0;i<30;i++){
+      const r=flee?7+Math.random()*20:4+Math.random()*45,a=Math.random()*6.283;
+      const c=freeSpot(b.head.x+Math.cos(a)*r,b.head.z+Math.sin(a)*r);
       if(Math.abs(c.x)>L||Math.abs(c.z)>L)continue;
-      let sc=hsCover(c.x,c.z)*6-Math.hypot(c.x-b.head.x,c.z-b.head.z)*.15;
-      if(s){const ds=Math.hypot(c.x-s.head.x,c.z-s.head.z);sc+=Math.min(ds,30)*.6;_ha.set(c.x,1.3,c.z);if(hunt&&!los(_hb.copy(s.head),_ha))sc+=18;
-        if(flee){const tx=c.x-b.head.x,tz=c.z-b.head.z,ax=s.head.x-b.head.x,az=s.head.z-b.head.z;if(tx*ax+tz*az>0)sc-=80;}} // nie biegnij w stronę szukającego
+      let sc=hsCover(c.x,c.z)*(INF?3:6)-Math.hypot(c.x-b.head.x,c.z-b.head.z)*(flee?.05:.12);
+      for(const t of taken)if(Math.hypot(t.x-c.x,t.z-c.z)<9)sc-=30; // nie chowajmy się wszyscy w jednym miejscu
+      if(known){const ds=Math.hypot(c.x-known.x,c.z-known.z);sc+=Math.min(ds,30)*(INF?1:.6);_ha.set(c.x,1.3,c.z);if(!los(_hb.copy(known),_ha))sc+=20;
+        const tx=c.x-b.head.x,tz=c.z-b.head.z,ax=known.x-b.head.x,az=known.z-b.head.z;if(tx*ax+tz*az>0)sc-=flee?90:25;} // nie biegnij w stronę goniącego
+      else sc+=Math.hypot(c.x,c.z)*.25; // na początku dalej od środka, gdzie startuje szukający
       if(sc>bs){bs=sc;best=c;}}
-    return best;};
-  // kiedy zmienić kryjówkę
-  if(!b.hide)b.hide=pick(false),b.moveT=time+20+Math.random()*15;
-  if(hunt&&(seen||sd<12)&&time>(b.fleeT||0)){b.hide=pick(true);b.fleeT=time+3;b.moveT=time+20+Math.random()*15;}
-  else if(time>b.moveT&&(!hunt||sd>22)){b.hide=pick(false);b.moveT=time+20+Math.random()*15;}
-  // ruch: bez wspinania; gdy utknie przy ścianie – obchodzi ją bokiem, a po kilku próbach wybiera inne miejsce
+    return best||freeSpot(b.head.x,b.head.z);};
+  // decyzje
+  if(!b.hide){b.hide=pick(false);b.moveT=time+18+Math.random()*20;b.calm=Math.random()<.5;}
+  if(danger&&time>(b.fleeT||0)){b.hide=pick(true);b.fleeT=time+(INF?1.8:2.5);b.moveT=time+18+Math.random()*20;b.panic=time+4;b.zz=Math.random()*6;}
+  else if(!danger&&known&&kd<4.5&&time>(b.fleeT||0)){b.hide=pick(true);b.fleeT=time+2;b.panic=time+3;} // szukający tuż obok – w nogi
+  else if(time>b.moveT&&(!known||kd>25)){b.hide=pick(false);b.moveT=time+18+Math.random()*20;b.calm=Math.random()<.6;}
   const dx=b.hide.x-b.head.x,dz=b.hide.z-b.head.z,dl=Math.hypot(dx,dz);
-  if(dl<.8&&b.head.y<2.2){botPhys(b,0,0,0,dt,time,true);if(s){b.yw=Math.atan2(-(s.head.x-b.head.x),-(s.head.z-b.head.z));}return;}
-  if(!b.chk||time>b.chk){if(b.lastP&&b.lastP.distanceTo(b.head)<.6&&dl>1.2){b.stuck=(b.stuck||0)+1;b.detour=time+1.1;b.dside=Math.random()<.5?1:-1;if(b.stuck>3){b.hide=pick(!!seen);b.stuck=0;}}else if(b.lastP&&b.lastP.distanceTo(b.head)>1.5)b.stuck=0;
+  const hidingStill=!danger&&known&&kd<10&&dl<6&&!(b.panic>time); // ktoś blisko, ale nas nie widzi: nie ruszaj się
+  if((dl<.8||hidingStill)&&b.head.y<2.2){
+    botPhys(b,0,0,0,dt,time,true);
+    // rozgląda się: patrzy tam, skąd ostatnio słyszał goniącego, a czasem wychyla głowę
+    if(time>(b.lookT||0)){b.lookT=time+1.5+Math.random()*3;b.lookY=known?Math.atan2(-(known.x-b.head.x),-(known.z-b.head.z))+(Math.random()-.5)*.6:b.yw+(Math.random()-.5)*2.4;}
+    let dy=(b.lookY||b.yw)-b.yw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.yw+=dy*Math.min(1,dt*2.5);return;}
+  // ruch: omijanie przeszkód zamiast wbijania się w ściany, lekki zygzak przy ucieczce
+  let mx=dl>1e-3?dx/dl:0,mz=dl>1e-3?dz/dl:0;
+  if(b.panic>time&&dl>1e-3){const w=Math.sin(time*5+(b.zz||0))*.35;const px=-mz,pz=mx;mx+=px*w;mz+=pz*w;const l=Math.hypot(mx,mz)||1;mx/=l;mz/=l;}
+  if(!hsClear(b,mx,mz,1.3)){let ok=false;const side=b.aside||(Math.random()<.5?1:-1);
+    for(const ang of [.6,-.6,1.2,-1.2,1.8,-1.8,2.5,-2.5]){const a2=ang*side,c=Math.cos(a2),sn=Math.sin(a2),nx=mx*c-mz*sn,nz=mx*sn+mz*c;
+      if(hsClear(b,nx,nz,1.3)){mx=nx;mz=nz;ok=true;b.aside=ang>0?side:-side;break;}}
+    if(!ok)b.stuck=(b.stuck||0)+1;}else if(Math.random()<.01)b.aside=0;
+  if(!b.chk||time>b.chk){if(b.lastP&&b.lastP.distanceTo(b.head)<.5&&dl>1.2){b.stuck=(b.stuck||0)+1;if(b.stuck>2){b.hide=pick(danger);b.stuck=0;}}else b.stuck=0;
     b.lastP=(b.lastP||new V()).copy(b.head);b.chk=time+1;}
-  let mx=dx/dl,mz=dz/dl;if(b.detour>time){const sx=-mz*b.dside,sz=mx*b.dside;mx=sx*.85+mx*.15;mz=sz*.85+mz*.15;}
-  b.yw=Math.atan2(-mx,-mz);botPhys(b,mx,mz,(seen?4.4:3.6)*(G.cfg.inf?1.25:1),dt,time,true);
+  // płynny obrót zamiast skakania głową
+  let ty=Math.atan2(-mx,-mz),dy=ty-b.yw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.yw+=dy*Math.min(1,dt*8);
+  const sp=(b.panic>time||danger?4.5:b.calm?2.6:3.4)*(INF?1.25:1);
+  botPhys(b,mx,mz,sp,dt,time,true);
 }
 // ---------- goryle z płytek: skóra, mięso, kość ----------
 const rags=[],chunks=[],gp=new V(),gn=new V(),tmpR=new V(),tmpR2=new V(),DOWN=new V(0,-1,0);
@@ -1301,7 +1328,7 @@ function bodyProbes(bd){
   return out;
 }
 // ===== realistyczna krew: krople, rozbryzgi, ściekanie, kałuże, mgiełka, tętnice =====
-const DROPN=6500,dropIM=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.1,metalness:.2}),DROPN);
+const DROPN=6500,dropIM=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x2a0000,roughness:.15,metalness:.05}),DROPN);
 const ZM4=new THREE.Matrix4().makeScale(0,0,0),_dm=new THREE.Matrix4(),_dq=new THREE.Quaternion(),_ds=new V(),_dv=new V(),_dc=new THREE.Color();
 dropIM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);dropIM.frustumCulled=false;
 for(let i=0;i<DROPN;i++){dropIM.setMatrixAt(i,ZM4);dropIM.setColorAt(i,_dc.setRGB(.5,0,.03));}scene.add(dropIM);
@@ -1335,7 +1362,7 @@ const SPLAT_AT=(()=>{const c=document.createElement('canvas');c.width=c.height=5
   for(let k=0;k<4;k++){x.save();x.translate((k%2)*256,(k>>1)*256);x.beginPath();x.rect(0,0,256,256);x.clip();splatDraw(x);x.restore();x.globalCompositeOperation='source-over';}
   return new THREE.CanvasTexture(c);})();
 const decQuad=new THREE.PlaneGeometry(1,1);
-const decalMat=t=>new THREE.MeshStandardMaterial({map:t,side:THREE.DoubleSide,transparent:true,depthWrite:false,roughness:.1,metalness:.25,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+const decalMat=t=>new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0x5a0c0c,side:THREE.DoubleSide,transparent:true,depthWrite:false,roughness:.2,metalness:.05,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
 const POOL_M=decalMat(POOL_T);
 function DecalBatch(tex,cap){
   const g=new THREE.BufferGeometry(),P=new Float32Array(cap*12),N=new Float32Array(cap*12),U=new Float32Array(cap*8),I=new Uint32Array(cap*6);
@@ -1363,7 +1390,7 @@ const UVQ=[[0,.5,.5,1],[.5,.5,1,1],[0,0,.5,.5],[.5,0,1,.5]],UV1=[0,0,1,1];
 const FS=512,FW=10,ftiles=[],ftMap={}; // krew na podłodze: kafelki 10×10 m tworzone dopiero tam, gdzie spadnie krew (działa też na dużych mapach)
 function fTile(ix,iz){const k=ix+','+iz;if(ftMap[k])return ftMap[k];
   const c=document.createElement('canvas');c.width=c.height=FS;const x=c.getContext('2d'),t=new THREE.CanvasTexture(c);
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(FW,FW),new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,roughness:.1,metalness:.25,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(FW,FW),new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0x5a0c0c,transparent:true,depthWrite:false,roughness:.2,metalness:.05,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
   m.rotation.x=-Math.PI/2;m.position.set(ix*FW+FW/2,.002,iz*FW+FW/2);m.renderOrder=1;scene.add(m);
   const T={c,x,t,dirty:false,ix,iz};ftiles.push(T);ftMap[k]=T;return T;}
 let fUp=0;
@@ -1788,7 +1815,7 @@ function newRound(){
   if(G.mroom)G.mroom.presence({hp:100,a:1});
   if(G.cfg.hs){ // chowany: bez wyboru broni, szukający stoi 12 s w ciemności
     const INF=G.cfg.inf;G.thaw=clockT+.5;G.grace=clockT+3;G.hsRelease=clockT+(INF?7:12);G.hsEnd=G.hsRelease+(INF?150:120);G.sel=false;selG.visible=false;G.lock=me.team===1?G.lock:null;G.infSel=0;me.conv=0;
-    for(const e of ents)if(e.bot){e.hide=null;e.wp=null;e.lastP=null;e.stuck=0;e.detour=0;}
+    for(const e of ents)if(e.bot){e.hide=null;e.wp=null;e.lastP=null;e.stuck=0;e.detour=0;e.sLast=null;e.panic=0;e.fleeT=0;}
     if(INF){say(me.team===1?'GONISZ! Za 7 s wybierzesz broń':'UCIEKAJ! Jesteś szybszy. Goniący budzi się za 7 s',4);return;}
     say(me.team===1?'SZUKASZ! Za 12 s ruszasz na łowy':'CHOWAJ SIĘ! Szukający rusza za 12 s',4);return;
   }
