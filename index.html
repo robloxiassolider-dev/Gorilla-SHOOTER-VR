@@ -249,7 +249,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v23';let boardLines=[];
+const GAME_V='v32';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -316,10 +316,12 @@ Object.assign(WP,{
   uzi:{n:'Uzi',s:0,price:300,mag:40,rt:1.5,rate:.065,dmg:7,pel:1,sp:.05,tr:0x36d6c4,bz:.25},
   glock:{n:'Glock 18C',s:1,price:350,mag:33,rt:1.4,rate:.32,burst:3,bi:.055,dmg:10,pel:1,sp:.03,tr:0xffd23f,bz:.3},
   mpistol:{n:'Mini-Uzi',s:1,price:250,mag:32,rt:1.2,rate:.08,dmg:6,pel:1,sp:.06,tr:0x36d6c4,bz:.2},
+  cop357:{n:'COP .357 Derringer',s:1,price:550,mag:20,per:4,rt:2,rate:.6,dmg:9.5,dmgR:[7,12],pel:4,sp:.04,tr:0xffb070,bz:.7}, // 4 kule naraz, magazynek 16 kul
+  af2011:{n:'AF2011-A1',s:1,price:650,mag:16,rt:1.7,rate:.3,dmg:11.2,roll:1,pel:2,sp:.05,tr:0xffc36b,bz:.55}, // podwójny pistolet: 2 kule na strzał, każda losuje obrażenia
   kard:{n:'KRISS Kard',s:1,price:800,mag:6,rt:2.2,rate:1.4,dmg:59.9,hm:99.9/59.9,pel:1,sp:.002,tr:0x7af0ff,bz:.9}, // mega wolny: 59,9 w ciało, 99,9 w głowę
   superp:{n:'SUPER Pistol',s:1,price:700,mag:5,rt:1.8,rate:.5,dmg:51,hm:71/51,pel:1,sp:.003,tr:0xff4fd8,bz:.75}, // 51 w ciało, 71 w głowę
   cz:{n:'CZ Shadow 2',s:1,price:300,mag:18,rt:1.3,rate:.45,dmg:27,pel:1,sp:.003,tr:0xffd23f,bz:.45}, // lepszy pistolet: mocniej, większy magazynek, wolniej
-  revolver:{n:'Rewolwer',s:1,price:400,mag:6,rt:2,rate:.6,dmg:55,pel:1,sp:.003,tr:0xffd23f,bz:.8},
+  revolver:{n:'Rewolwer',s:1,price:400,mag:6,rt:2,rate:.6,dmg:35,hm:60/35,pel:1,sp:.003,tr:0xffd23f,bz:.8},
   knife:{n:'Nóż',s:2,price:0,rate:.45,dmg:50,pel:1,sp:0,rng:1.7,tr:0xdde2ee,bz:.5},
   bat:{n:'Kij',s:2,price:200,rate:.7,dmg:45,pel:1,sp:0,rng:2.1,tr:0xc89a5a,bz:.7},
   katana:{n:'Katana',s:2,price:600,rate:.6,dmg:70,pel:1,sp:0,rng:2.3,tr:0xeef2ff,bz:.7},
@@ -338,6 +340,7 @@ Object.assign(WP,{
 });
 // obrażenia całego strzału w zależności od odległości (punkty [m, HP], liniowo pomiędzy)
 const SHOT=new Map(); // ile obrażeń zadał już jeden strzał (limit shotguna)
+function rollDmg(){const r=Math.random();return r<.01?18:r<.72?12.1:9.4;} // AF2011: losowanie obrażeń każdej kuli
 function fallDmg(wp,dist){const F=wp.fall;if(dist<=F[0][0])return F[0][1];for(let i=1;i<F.length;i++)if(dist<=F[i][0]){const [a,va]=F[i-1],[b,vb]=F[i];return va+(vb-va)*(dist-a)/(b-a);}return F[F.length-1][1];} // dalej niż ostatni punkt: zawsze trochę obrażeń
 function mk(w,h,d,x,y,z,c,rx){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:c,roughness:.6}));m.position.set(x,y,z);if(rx)m.rotation.x=rx;return m;}
 function model(t){return model1(t)||model0(t);}
@@ -527,6 +530,10 @@ function model1(t){
   else if(t==='m4a1'){A(.045,.07,.32,0,0,-.13,0x2a2d33);A(.04,.04,.18,0,.0,-.36,0x3a3d44);A(.05,.05,.24,0,.005,-.56,0x15161a);A(.03,.02,.2,0,.05,-.12,0x2a2d33);
     A(.04,.06,.16,0,-.005,.12,0x2a2d33);A(.035,.11,.04,0,-.08,-.12,0x1c1d22,.3);A(.035,.08,.04,0,-.06,.0,0x2a2d33,.3);A(.01,.03,.02,0,.08,-.05,0x111111);}
   else if(t==='glock'){A(.032,.045,.17,0,.012,-.07,0x26262c);A(.034,.03,.15,0,-.015,-.065,0x1c1c20);A(.012,.012,.02,0,.012,-.16,0xffd23f);A(.034,.1,.04,0,-.06,0,0x1c1c20,.25);A(.03,.05,.035,0,-.13,-.01,0x26262c,.25);A(.01,.012,.03,0,.04,-.12,0x55555f);}
+  else if(t==='cop357'){A(.05,.06,.13,0,.015,-.06,0x8f949c);A(.014,.014,.03,-.012,.027,-.135,0x15161a);A(.014,.014,.03,.012,.027,-.135,0x15161a);A(.014,.014,.03,-.012,.003,-.135,0x15161a);A(.014,.014,.03,.012,.003,-.135,0x15161a);
+    A(.04,.1,.045,0,-.06,.0,0x3a2a1c,.25);A(.02,.03,.02,0,.06,.01,0x15161a);}
+  else if(t==='af2011'){A(.085,.045,.21,0,.02,-.09,0x9aa0a8);A(.085,.03,.19,0,-.012,-.085,0x2a2b31);A(.016,.016,.04,-.022,.02,-.21,0x15161a);A(.016,.016,.04,.022,.02,-.21,0x15161a);
+    A(.05,.12,.05,0,-.075,0,0x2a2b31,.22);A(.05,.03,.035,0,-.14,-.012,0x15161a,.22);}
   else if(t==='kard'){A(.05,.075,.2,0,.01,-.08,0x2a2d33);A(.052,.03,.14,0,.06,-.09,0x7af0ff);A(.03,.03,.06,0,.01,-.2,0x15161a);A(.045,.13,.05,0,-.08,-.01,0x2a2d33,.15);
     A(.03,.09,.035,0,-.06,-.13,0x15161a,.05);A(.054,.012,.05,0,.04,.02,0x7af0ff);}
   else if(t==='superp'){A(.045,.055,.22,0,.015,-.09,0xd4af37);A(.047,.035,.2,0,-.018,-.085,0x1b1c20);A(.02,.02,.05,0,.015,-.22,0xff4fd8);A(.05,.03,.04,0,.015,-.19,0xd4af37);
@@ -737,6 +744,8 @@ function fire(h){
 function shoot(h,wp){
   if(desk){camera.getWorldPosition(o);camera.getWorldQuaternion(q);o.add(tv.set(h===hands[0]?-.2:.2,-.15,0).applyQuaternion(q));}
   else{h.c.getWorldPosition(o);h.c.getWorldQuaternion(q);}
+  if(wp.roll){h.bar=h.bar?0:1;o.add(tv.set(h.bar?-.03:.03,0,0).applyQuaternion(q));} // AF2011: każda kula z innej lufy (lewa / prawa)
+  if(wp.per===4){h.bar4=((h.bar4|0)+1)%4;o.add(tv.set(h.bar4&1?.012:-.012,h.bar4&2?.012:-.012,0).applyQuaternion(q));} // Derringer: 4 lufy 2×2
   d.set((Math.random()-.5)*wp.sp,(Math.random()-.5)*wp.sp,-1).normalize().applyQuaternion(q);o.addScaledVector(d,.25);
   ray.set(o,d);let tmax=wp.rng||80,tgt=null,head=false,part=1,rg=null;
   for(const b of boxes){if(ray.intersectBox(b,hit)){const t=hit.distanceTo(o);if(t<tmax)tmax=t;}}
@@ -751,7 +760,7 @@ function shoot(h,wp){
     }
     for(const r of rags)for(const [c,rad,pi] of bodyProbes(r.bd)){sph.set(c,rad);if(ray.intersectSphere(sph,hit)){const t=hit.distanceTo(o);if(t<tmax){tmax=t;tgt=null;rg=r;part=pi;}}}
   }
-  const D=wp.dmgR?wp.dmgR[0]+Math.random()*(wp.dmgR[1]-wp.dmgR[0]):wp.dmg; // MP5: obrażenia wahają się 9,3–10,6
+  const D=wp.roll?rollDmg():wp.dmgR?wp.dmgR[0]+Math.random()*(wp.dmgR[1]-wp.dmgR[0]):wp.dmg; // MP5: obrażenia wahają się 9,3–10,6
   tracer(o,d,tmax,wp.tr);G.ls=[r2(o.x),r2(o.y),r2(o.z),r2(d.x),r2(d.y),r2(d.z),r2(tmax),wp.tr];
   if(wp.potato){if(tgt&&tgt.alive&&G.pot&&G.pot.h===me.id)potSet(tgt.id,G.pot.n+1);return;} // ziemniak nie rani, tylko przechodzi na trafionego
   const hp2=o.clone().addScaledVector(d,tmax);let pm=(part===0?(wp.hm||HEADM):part>=2?.7:1)*(wp.fall?fallDmg(wp,tmax)/wp.pel/wp.dmg:1); // shotgun: obrażenia zależne od odległości
@@ -843,7 +852,7 @@ function tone(dest,t,type,f0,f1,a0,dec){
   const c=SND.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dec);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a0,t+.004);g.gain.exponentialRampToValueAtTime(.0008,t+dec);o.connect(g);g.connect(dest);o.start(t);o.stop(t+dec+.05);
 }
-const GUN={kard:[1500,.4,1.3,.65,1.3],potato:[1700,.22,.9,.25,.8],pistol:[2600,.14,.7,.3,.9],ar15:[2700,.17,.95,.42,.95],ak47:[3000,.17,.85,.4,.9],uzi:[3600,.1,.45,.3,.65],mpistol:[3800,.09,.4,.3,.6],glock:[3300,.1,.5,.35,.7],
+const GUN={cop357:[1900,.28,1.2,.6,1.15],af2011:[2300,.17,.9,.38,1.05],kard:[1500,.4,1.3,.65,1.3],potato:[1700,.22,.9,.25,.8],pistol:[2600,.14,.7,.3,.9],ar15:[2700,.17,.95,.42,.95],ak47:[3000,.17,.85,.4,.9],uzi:[3600,.1,.45,.3,.65],mpistol:[3800,.09,.4,.3,.6],glock:[3300,.1,.5,.35,.7],
   shotgun:[1700,.38,1.3,.3,1.2],sniper:[4800,.6,1.2,1,1.35],needle:[6000,.16,.45,.7,.8],mp5:[3300,.11,.55,.3,.7],mp7:[3700,.09,.45,.32,.62],p90:[3900,.08,.4,.28,.6],aug:[3200,.15,.75,.38,.85],cz:[2500,.15,.78,.32,.95],superp:[1900,.32,1.15,.55,1.15],revolver:[2200,.3,1.05,.5,1.1]};
 function sfx(name,pos,o){
   const c=SND.ctx;if(!c||c.state!=='running')return;
@@ -882,10 +891,10 @@ function sfx(name,pos,o){
 function sfx2(d,t,name){if(name==='bone'){nz(d,t,.04,'highpass',1800,1800,.7,1,.04);nz(d,t+.012,.07,'bandpass',2600,1900,9,.8,.07);}}
 // ---------- boty: ekwipunek, przełączanie broni, walka ----------
 const pickW=list=>{let r=Math.random()*list.reduce((a,x)=>a+x[1],0);for(const [k,w] of list){r-=w;if(r<=0)return k;}return list[0][0];};
-const BOT_PRI=[['ak47',.15],['ar15',.11],['aug',.11],['m4a1',.09],['mp5',.1],['mp7',.1],['p90',.11],['uzi',.08],['shotgun',.13],['sniper',.08],['needle',.14],['rpg',.06]],BOT_SEC=[['kard',.12],['pistol',.17],['cz',.19],['glock',.17],['mpistol',.17],['revolver',.13],['superp',.15]];
+const BOT_PRI=[['ak47',.15],['ar15',.11],['aug',.11],['m4a1',.09],['mp5',.1],['mp7',.1],['p90',.11],['uzi',.08],['shotgun',.13],['sniper',.08],['needle',.14],['rpg',.06]],BOT_SEC=[['cop357',.1],['af2011',.11],['kard',.11],['pistol',.17],['cz',.19],['glock',.17],['mpistol',.17],['revolver',.13],['superp',.15]];
 const BOT_MEL=[['knife',.4],['bat',.3],['katana',.3]],BOT_UTI=[['grenade',.4],['flash',.2],['smoke',.15],['medkit',.25]];
 // preferowany dystans do celu dla każdej broni
-const PREF={kard:[3,16],potato:[0,13],ak47:[5,14],ar15:[6,18],m4a1:[5,16],uzi:[3,9],shotgun:[0,7],sniper:[13,30],needle:[9,28],mp5:[3,12],mp7:[2,10],p90:[2,11],aug:[6,18],rpg:[7,18],pistol:[3,11],cz:[3,13],superp:[3,14],mpistol:[2,8],glock:[3,10],revolver:[4,14],knife:[0,1],bat:[0,1.2],katana:[0,1.4]};
+const PREF={cop357:[1,9],af2011:[2,12],kard:[3,16],potato:[0,13],ak47:[5,14],ar15:[6,18],m4a1:[5,16],uzi:[3,9],shotgun:[0,7],sniper:[13,30],needle:[9,28],mp5:[3,12],mp7:[2,10],p90:[2,11],aug:[6,18],rpg:[7,18],pistol:[3,11],cz:[3,13],superp:[3,14],mpistol:[2,8],glock:[3,10],revolver:[4,14],knife:[0,1],bat:[0,1.2],katana:[0,1.4]};
 function botLoadout(b,fresh){
   const roll=()=>({pri:pickW(BOT_PRI),sec:pickW(BOT_SEC),mel:pickW(BOT_MEL),uti:pickW(BOT_UTI)});
   if(!b.ld)b.ld=roll();
@@ -938,7 +947,7 @@ function botCombat(b,t,dist,see,time){
   const auto=wp.rate<.2;
   b.next=time+(wp.rng?wp.rate*1.3:wp.rate*(auto?1.35:1.6))+(auto?0:Math.random()*.35);
   if(auto&&++b.burst>=3+(Math.random()*4|0)){b.burst=0;b.next+=.45+Math.random()*.5;}
-  if(wp.mag){b.am[id]--;if(b.am[id]<=0){b.rl=time+(wp.shell||wp.rt)*1.15;b.rlw=id;}}
+  if(wp.mag){b.am[id]-=wp.per||1;if(b.am[id]<=0){b.rl=time+(wp.shell||wp.rt)*1.15;b.rlw=id;}}
   const aim=t.head.clone().add(new V(0,-.35,0)),dir=aim.clone().sub(b.rh).normalize(),heavy=HEAVY.has(wp)||!!wp.rocket;
   if(wp.rocket){launchRocketFrom(b.rh.clone().addScaledVector(dir,.6),dir.add(new V((Math.random()-.5)*.04,(Math.random()-.5)*.03,(Math.random()-.5)*.04)).normalize(),b);return;}
   if(wp.rng){b.swing=time;sfx('swing',b.rh);if(dist<=wp.rng+.6)botHit(b,t,wp.dmg,Math.random()<.2,heavy,dir);return;}
@@ -951,7 +960,7 @@ function botCombat(b,t,dist,see,time){
     tracer(b.rh,dd,hitIt?dist:Math.min(60,dist+8),wp.tr);
     if(G.mroom&&G.host===me.id){G.bshN[b.id]=(G.bshN[b.id]||0)+1;G.bsh[b.id]=[G.bshN[b.id],r2(b.rh.x),r2(b.rh.y),r2(b.rh.z),r2(dd.x),r2(dd.y),r2(dd.z),r2(hitIt?dist:Math.min(60,dist+8)),wp.tr];}
     if(hitIt&&wp.potato){if(G.pot&&G.pot.h===b.id&&t.alive)potSet(t.id,G.pot.n+1);break;}
-    if(hitIt){const head=Math.random()<.15;let dm=(wp.fall?fallDmg(wp,dist)/wp.pel:wp.dmgR?wp.dmgR[0]+Math.random()*(wp.dmgR[1]-wp.dmgR[0]):wp.dmg)*(head?(wp.hm||HEADM):1);if(wp.cap){dm=Math.min(dm,wp.cap-(shotSum||0));shotSum=(shotSum||0)+dm;}if(dm>0)botHit(b,t,dm,head,heavy,dd);if(!t.alive)break;}
+    if(hitIt){const head=Math.random()<.15;let dm=(wp.fall?fallDmg(wp,dist)/wp.pel:wp.roll?rollDmg():wp.dmgR?wp.dmgR[0]+Math.random()*(wp.dmgR[1]-wp.dmgR[0]):wp.dmg)*(head?(wp.hm||HEADM):1);if(wp.cap){dm=Math.min(dm,wp.cap-(shotSum||0));shotSum=(shotSum||0)+dm;}if(dm>0)botHit(b,t,dm,head,heavy,dd);if(!t.alive)break;}
   }
 }
 // broń w ręce bota
@@ -2355,7 +2364,7 @@ function step(dt,time){
       const wp=WP[h.w];
       if(wp.mag&&ammoOf(h.w)<=0)startReload(h,time);
       else if(wp.burst){h.bq=wp.burst;h.bt=time;h.bw=h.w;h.next=time+wp.rate+wp.burst*wp.bi;}
-      else{h.next=time+wp.rate;if(wp.mag)AM[h.w]--;fire(h);hudT=0;if(wp.mag&&AM[h.w]<=0)startReload(h,time+wp.rate);}
+      else{h.next=time+wp.rate;if(wp.mag)AM[h.w]-=wp.per||1;fire(h);hudT=0;if(wp.mag&&AM[h.w]<=0)startReload(h,time+wp.rate);}
     }
     // seria (Glock 18C): kolejne strzały co chwilę, aż skończy się seria albo magazynek
     if(h.bq>0&&time>=h.bt){
