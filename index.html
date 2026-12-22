@@ -262,7 +262,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v37';let boardLines=[];
+const GAME_V='v38';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -2371,8 +2371,8 @@ function deskMove(dt,time){
   vel.x+=Math.max(-acc,Math.min(acc,_dmW.x*sp-vel.x));vel.z+=Math.max(-acc,Math.min(acc,_dmW.z*sp-vel.z));
   vel.y-=16*dt;
   if(jumpNow&&(g||time-(step.gt||-9)<.15)){vel.y=6.8;step.gt=-9;}
-  // wspinaczka: ściana przed Tobą na wysokości klatki piersiowej albo krawędź niżej
-  if(keys.KeyW){
+  // wspinaczka: ściana przed Tobą na wysokości klatki piersiowej albo krawędź niżej (na telefonie: joystick do przodu)
+  if(keys.KeyW||(MOB&&f>.35)){
     let low=false,high=false;
     for(const [hh,lo] of [[.25,1],[.8,1],[1.45,0]]){_cr.set(_cq.copy(rig.position).add(_cv.set(0,hh,0)),_cf);
       for(const bx of boxes){if(bx.containsPoint(_cq))continue;if(_cr.intersectBox(bx,_ch)&&_ch.distanceTo(_cq)<.7&&Math.abs(_ch.y-bx.max.y)>.01){if(lo)low=true;else high=true;break;}}}
