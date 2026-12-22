@@ -30,6 +30,7 @@ button:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
 #fireB{right:calc(26px + env(safe-area-inset-right,0px));bottom:36px;width:104px;height:104px;font-size:16px}
 #fireB.sel{background:rgba(46,157,91,.75)}
 #jumpB{right:calc(150px + env(safe-area-inset-right,0px));bottom:30px;width:72px;height:72px}
+#reloadB{right:calc(40px + env(safe-area-inset-right,0px));bottom:156px;width:68px;height:68px;font-size:12px}
 #slots{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));display:flex;gap:6px}
 #slots div{min-width:70px;padding:6px 8px;border-radius:10px;background:rgba(20,10,40,.55);border:2px solid rgba(255,255,255,.4);color:#fff;font-weight:800;font-size:12px;text-align:center}
 #slots div.on{background:rgba(214,58,120,.8);border-color:#fff}
@@ -38,7 +39,7 @@ body.mob #hud{font-size:13px;top:calc(52px + env(safe-area-inset-top,0px))}
 </style>
 </head>
 <body>
-<div id="touch"><div id="slots"></div><div id="joy" class="tb"><div id="knob"></div></div><div id="jumpB" class="tb">SKOK</div><div id="fireB" class="tb">STRZAŁ</div></div>
+<div id="touch"><div id="slots"></div><div id="joy" class="tb"><div id="knob"></div></div><div id="jumpB" class="tb">SKOK</div><div id="reloadB" class="tb">PRZEŁAD.</div><div id="fireB" class="tb">STRZAŁ</div></div>
 <div id="ui"><div id="card">
 <h1>Gorilla Rivals</h1>
 <p>Rivals spotyka Gorilla Tag. Odpychaj się rękami od podłogi, ścian i filarów, żeby biegać i latać. W lobby celujesz laserem i klikasz spustem w przyciski (broni tam nie ma), żeby wybrać tryb: 1v1, 2v2, 3v3, 4v4, Deathmatch albo 1v1 z botem.</p>
@@ -261,7 +262,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v36';let boardLines=[];
+const GAME_V='v37';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -474,7 +475,7 @@ function menuClick(h){
 function applyLoadout(reset){const h=WH;h.ld={...selLd};equipSlot(h,reset?0:h.slot);me.uc=UC[selLd.uti]||1;}
 function slotInput(h){
   if(h!==WH||state!=='play'||G.sel||selG.visible)return;
-  const rb=desk?!!keys.KeyR:!!(h.gp&&h.gp.buttons[5]&&h.gp.buttons[5].pressed);
+  const rb=desk?(!!keys.KeyR||touchReload):!!(h.gp&&h.gp.buttons[5]&&h.gp.buttons[5].pressed);
   if(rb&&!h.rb)startReload(h,clockT);
   h.rb=rb;
   if(desk){for(let k=0;k<4;k++)if(keys['Digit'+(k+1)]&&h.slot!==k)equipSlot(h,k);return;}
@@ -711,7 +712,7 @@ for(let i=0;i<2;i++){
 function buzz(h,s,ms){const a=h.gp&&h.gp.hapticActuators&&h.gp.hapticActuators[0];if(a&&a.pulse)a.pulse(s,ms);}
 
 // ---------- stan gry ----------
-let MOB=false;const JOY={x:0,y:0};let touchFire=false;
+let MOB=false;const JOY={x:0,y:0};let touchFire=false,touchReload=false;
 let state='lobby',qmode='',qStart=0,lastGo='',room=null,desk=false,paused=false,nolock=false,mouseDown=false,jump=false,jumpNow=false,yaw=0,pitch=0,phase=0,hudT=0;
 const keys={},ents=[],me={id:'me',team:0,hp:100,alive:true,head:new V(),rt:0,uc:0};
 const G={mroom:null,cfg:null,order:[],wins:[0,0],K:{},thaw:0,grace:0,next:0,nextNet:0,nextItem:0,rng:Math.random,shn:0,exn:0,ls:null,over:false,over2:false,back:0,round:0,seed:1};
@@ -2534,12 +2535,13 @@ $('enter').onclick=async()=>{GR_NET.setNick($('nick').value);
 // ---------- sterowanie dotykowe ----------
 const isTouch=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||('ontouchstart' in window);
 if(isTouch)$('mob').style.display='';
-{const T=$('touch'),joy=$('joy'),knob=$('knob');let jid=null,jx=0,jy=0,fid=null;const look={}; // palce, którymi się rozglądamy (też ten na guziku strzału / skoku)
+{const T=$('touch'),joy=$('joy'),knob=$('knob');let jid=null,jx=0,jy=0,fid=null,rid=null;const look={}; // palce, którymi się rozglądamy (też ten na guziku strzału / skoku)
   const inside=(el,t)=>{const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;return Math.hypot(t.clientX-cx,t.clientY-cy)<r.width/2+18;};
   T.addEventListener('touchstart',e=>{e.preventDefault();audioInit();
     for(const t of e.changedTouches){
       if(inside($('fireB'),t)){fid=t.identifier;touchFire=true;look[t.identifier]=[t.clientX,t.clientY];continue;}
       if(inside($('jumpB'),t)){jump=true;look[t.identifier]=[t.clientX,t.clientY];continue;}
+      if(inside($('reloadB'),t)){touchReload=true;rid=t.identifier;look[t.identifier]=[t.clientX,t.clientY];continue;}
       const sl=t.target.closest&&t.target.closest('#slots div');if(sl){if(state==='play'&&me.alive&&WH)equipSlot(WH,+sl.dataset.i);slotT=0;continue;}
       if(jid===null&&t.clientX<innerWidth*.45&&t.clientY>innerHeight*.35){jid=t.identifier;const r=joy.getBoundingClientRect();jx=r.left+r.width/2;jy=r.top+r.height/2;continue;}
       look[t.identifier]=[t.clientX,t.clientY];
@@ -2549,7 +2551,7 @@ if(isTouch)$('mob').style.display='';
       if(t.identifier===jid){let dx=(t.clientX-jx)/60,dy=(t.clientY-jy)/60;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l;}JOY.x=dx;JOY.y=dy;knob.style.transform='translate('+dx*45+'px,'+dy*45+'px)';}
       else if(look[t.identifier]){const L=look[t.identifier];yaw-=(t.clientX-L[0])*.0055;pitch=Math.max(-1.5,Math.min(1.5,pitch-(t.clientY-L[1])*.0055));L[0]=t.clientX;L[1]=t.clientY;}
     }},{passive:false});
-  const end=e=>{e.preventDefault();for(const t of e.changedTouches){if(t.identifier===jid){jid=null;JOY.x=JOY.y=0;knob.style.transform='';}delete look[t.identifier];if(t.identifier===fid){fid=null;touchFire=false;}}};
+  const end=e=>{e.preventDefault();for(const t of e.changedTouches){if(t.identifier===jid){jid=null;JOY.x=JOY.y=0;knob.style.transform='';}delete look[t.identifier];if(t.identifier===fid){fid=null;touchFire=false;}if(t.identifier===rid){rid=null;touchReload=false;}}};
   T.addEventListener('touchend',end,{passive:false});T.addEventListener('touchcancel',end,{passive:false});
 }
 $('mob').onclick=()=>{
