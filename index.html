@@ -249,7 +249,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false}));
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v22';let boardLines=[];
+const GAME_V='v23';let boardLines=[];
 function netStatus(){
   if(!room)return GAME_V+' · offline';
   let n=0;try{n=room.peers().filter(p=>p.kind==='viewer').length;}catch(e){}
@@ -316,6 +316,7 @@ Object.assign(WP,{
   uzi:{n:'Uzi',s:0,price:300,mag:40,rt:1.5,rate:.065,dmg:7,pel:1,sp:.05,tr:0x36d6c4,bz:.25},
   glock:{n:'Glock 18C',s:1,price:350,mag:33,rt:1.4,rate:.32,burst:3,bi:.055,dmg:10,pel:1,sp:.03,tr:0xffd23f,bz:.3},
   mpistol:{n:'Mini-Uzi',s:1,price:250,mag:32,rt:1.2,rate:.08,dmg:6,pel:1,sp:.06,tr:0x36d6c4,bz:.2},
+  kard:{n:'KRISS Kard',s:1,price:800,mag:6,rt:2.2,rate:1.4,dmg:59.9,hm:99.9/59.9,pel:1,sp:.002,tr:0x7af0ff,bz:.9}, // mega wolny: 59,9 w ciało, 99,9 w głowę
   superp:{n:'SUPER Pistol',s:1,price:700,mag:5,rt:1.8,rate:.5,dmg:51,hm:71/51,pel:1,sp:.003,tr:0xff4fd8,bz:.75}, // 51 w ciało, 71 w głowę
   cz:{n:'CZ Shadow 2',s:1,price:300,mag:18,rt:1.3,rate:.45,dmg:27,pel:1,sp:.003,tr:0xffd23f,bz:.45}, // lepszy pistolet: mocniej, większy magazynek, wolniej
   revolver:{n:'Rewolwer',s:1,price:400,mag:6,rt:2,rate:.6,dmg:55,pel:1,sp:.003,tr:0xffd23f,bz:.8},
@@ -526,6 +527,8 @@ function model1(t){
   else if(t==='m4a1'){A(.045,.07,.32,0,0,-.13,0x2a2d33);A(.04,.04,.18,0,.0,-.36,0x3a3d44);A(.05,.05,.24,0,.005,-.56,0x15161a);A(.03,.02,.2,0,.05,-.12,0x2a2d33);
     A(.04,.06,.16,0,-.005,.12,0x2a2d33);A(.035,.11,.04,0,-.08,-.12,0x1c1d22,.3);A(.035,.08,.04,0,-.06,.0,0x2a2d33,.3);A(.01,.03,.02,0,.08,-.05,0x111111);}
   else if(t==='glock'){A(.032,.045,.17,0,.012,-.07,0x26262c);A(.034,.03,.15,0,-.015,-.065,0x1c1c20);A(.012,.012,.02,0,.012,-.16,0xffd23f);A(.034,.1,.04,0,-.06,0,0x1c1c20,.25);A(.03,.05,.035,0,-.13,-.01,0x26262c,.25);A(.01,.012,.03,0,.04,-.12,0x55555f);}
+  else if(t==='kard'){A(.05,.075,.2,0,.01,-.08,0x2a2d33);A(.052,.03,.14,0,.06,-.09,0x7af0ff);A(.03,.03,.06,0,.01,-.2,0x15161a);A(.045,.13,.05,0,-.08,-.01,0x2a2d33,.15);
+    A(.03,.09,.035,0,-.06,-.13,0x15161a,.05);A(.054,.012,.05,0,.04,.02,0x7af0ff);}
   else if(t==='superp'){A(.045,.055,.22,0,.015,-.09,0xd4af37);A(.047,.035,.2,0,-.018,-.085,0x1b1c20);A(.02,.02,.05,0,.015,-.22,0xff4fd8);A(.05,.03,.04,0,.015,-.19,0xd4af37);
     A(.04,.12,.05,0,-.075,0,0x1b1c20,.22);A(.012,.03,.12,0,.05,-.09,0xff4fd8);}
   else if(t==='cz'){A(.034,.04,.2,0,.014,-.08,0x1b1c20);A(.036,.03,.19,0,-.014,-.075,0x2a2b31);A(.012,.012,.03,0,.014,-.19,0x55555f);A(.01,.012,.02,0,.04,-.16,0xd8a030);
@@ -840,7 +843,7 @@ function tone(dest,t,type,f0,f1,a0,dec){
   const c=SND.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dec);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a0,t+.004);g.gain.exponentialRampToValueAtTime(.0008,t+dec);o.connect(g);g.connect(dest);o.start(t);o.stop(t+dec+.05);
 }
-const GUN={potato:[1700,.22,.9,.25,.8],pistol:[2600,.14,.7,.3,.9],ar15:[2700,.17,.95,.42,.95],ak47:[3000,.17,.85,.4,.9],uzi:[3600,.1,.45,.3,.65],mpistol:[3800,.09,.4,.3,.6],glock:[3300,.1,.5,.35,.7],
+const GUN={kard:[1500,.4,1.3,.65,1.3],potato:[1700,.22,.9,.25,.8],pistol:[2600,.14,.7,.3,.9],ar15:[2700,.17,.95,.42,.95],ak47:[3000,.17,.85,.4,.9],uzi:[3600,.1,.45,.3,.65],mpistol:[3800,.09,.4,.3,.6],glock:[3300,.1,.5,.35,.7],
   shotgun:[1700,.38,1.3,.3,1.2],sniper:[4800,.6,1.2,1,1.35],needle:[6000,.16,.45,.7,.8],mp5:[3300,.11,.55,.3,.7],mp7:[3700,.09,.45,.32,.62],p90:[3900,.08,.4,.28,.6],aug:[3200,.15,.75,.38,.85],cz:[2500,.15,.78,.32,.95],superp:[1900,.32,1.15,.55,1.15],revolver:[2200,.3,1.05,.5,1.1]};
 function sfx(name,pos,o){
   const c=SND.ctx;if(!c||c.state!=='running')return;
@@ -879,10 +882,10 @@ function sfx(name,pos,o){
 function sfx2(d,t,name){if(name==='bone'){nz(d,t,.04,'highpass',1800,1800,.7,1,.04);nz(d,t+.012,.07,'bandpass',2600,1900,9,.8,.07);}}
 // ---------- boty: ekwipunek, przełączanie broni, walka ----------
 const pickW=list=>{let r=Math.random()*list.reduce((a,x)=>a+x[1],0);for(const [k,w] of list){r-=w;if(r<=0)return k;}return list[0][0];};
-const BOT_PRI=[['ak47',.15],['ar15',.11],['aug',.11],['m4a1',.09],['mp5',.1],['mp7',.1],['p90',.11],['uzi',.08],['shotgun',.13],['sniper',.08],['needle',.14],['rpg',.06]],BOT_SEC=[['pistol',.19],['cz',.19],['glock',.17],['mpistol',.17],['revolver',.13],['superp',.15]];
+const BOT_PRI=[['ak47',.15],['ar15',.11],['aug',.11],['m4a1',.09],['mp5',.1],['mp7',.1],['p90',.11],['uzi',.08],['shotgun',.13],['sniper',.08],['needle',.14],['rpg',.06]],BOT_SEC=[['kard',.12],['pistol',.17],['cz',.19],['glock',.17],['mpistol',.17],['revolver',.13],['superp',.15]];
 const BOT_MEL=[['knife',.4],['bat',.3],['katana',.3]],BOT_UTI=[['grenade',.4],['flash',.2],['smoke',.15],['medkit',.25]];
 // preferowany dystans do celu dla każdej broni
-const PREF={potato:[0,13],ak47:[5,14],ar15:[6,18],m4a1:[5,16],uzi:[3,9],shotgun:[0,7],sniper:[13,30],needle:[9,28],mp5:[3,12],mp7:[2,10],p90:[2,11],aug:[6,18],rpg:[7,18],pistol:[3,11],cz:[3,13],superp:[3,14],mpistol:[2,8],glock:[3,10],revolver:[4,14],knife:[0,1],bat:[0,1.2],katana:[0,1.4]};
+const PREF={kard:[3,16],potato:[0,13],ak47:[5,14],ar15:[6,18],m4a1:[5,16],uzi:[3,9],shotgun:[0,7],sniper:[13,30],needle:[9,28],mp5:[3,12],mp7:[2,10],p90:[2,11],aug:[6,18],rpg:[7,18],pistol:[3,11],cz:[3,13],superp:[3,14],mpistol:[2,8],glock:[3,10],revolver:[4,14],knife:[0,1],bat:[0,1.2],katana:[0,1.4]};
 function botLoadout(b,fresh){
   const roll=()=>({pri:pickW(BOT_PRI),sec:pickW(BOT_SEC),mel:pickW(BOT_MEL),uti:pickW(BOT_UTI)});
   if(!b.ld)b.ld=roll();
@@ -1645,7 +1648,7 @@ function bodyBlast(bd,pos,maxD,rad){
   for(let k=0;k<4;k++){const sg=bd.segs[k===0?0:k===1?1:k===2?4:7];if(bd.parts[k].gone||sg.det)continue;const dc=sg.g.position.distanceTo(pos);if(dc<rad*.5)coreHit(bd,k,maxD*(1-dc/rad)*.4,sg.g.position.clone().sub(pos).normalize(),null);}
 }
 // własne ciało widoczne z pierwszej osoby (bez głowy)
-const HEAVY=new Set([WP.shotgun,WP.sniper,WP.revolver,WP.superp,WP.katana,WP.bat]);
+const HEAVY=new Set([WP.shotgun,WP.sniper,WP.revolver,WP.superp,WP.kard,WP.katana,WP.bat]);
 const _mh=new V(),_ml=new V(),_mr=new V(),_md=new V();
 function myCol(){return save.col;}
 function myHands(){const L=hands.find(h=>h.hand==='left')||hands[0],R=hands.find(h=>h.hand==='right')||hands[1];L.c.getWorldPosition(_ml);R.c.getWorldPosition(_mr);}
