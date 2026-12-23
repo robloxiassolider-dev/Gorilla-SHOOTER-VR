@@ -392,7 +392,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false,transparent:true}));bt.anisotropy=4;
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v69';let boardLines=[];
+const GAME_V='v70';let boardLines=[];
 function netStatus(){
   if(NEWV)return 'Jest nowa wersja '+NEWV+' – odśwież stronę';
   if(!room)return GAME_V+' · offline';
@@ -1204,14 +1204,14 @@ function botCombat(b,t,dist,see,time){
   if(wp.mag){b.am[id]-=wp.per||1;if(b.am[id]<=0){b.rl=time+(wp.shell||wp.rt)*1.15;b.rlw=id;}}
   const aim=t.head.clone().add(new V(0,-.35,0)),dir=aim.clone().sub(b.rh).normalize(),heavy=HEAVY.has(wp)||!!wp.rocket;
   if(wp.rocket){launchRocketFrom(b.rh.clone().addScaledVector(dir,.6),dir.add(new V((Math.random()-.5)*.04,(Math.random()-.5)*.03,(Math.random()-.5)*.04)).normalize(),b);return;}
-  if(wp.rng){b.swing=time;sfx('swing',b.rh);if(dist<=wp.rng+.6&&Math.random()<.665)botHit(b,t,wp.dmg,Math.random()<.2,heavy,dir);return;} // zamach bota czasem chybia
+  if(wp.rng){b.swing=time;sfx('swing',b.rh);if(dist<=wp.rng+.6&&Math.random()<.335)botHit(b,t,wp.dmg,Math.random()<.2,heavy,dir);return;} // zamach bota czasem chybia
   sfx('shot',b.rh,{w:id});
   if(wp.burst&&wp.mag)b.am[id]=Math.max(0,b.am[id]-(wp.burst-1));
   let shotSum=0;
-  // boty trafiają 66,5% strzałów
+  // boty trafiają 33,5% strzałów (66,5% pudłuje)
   for(let i=0;i<wp.pel*(wp.burst||1);i++){
-    const acc=.665;
-    const hitIt=Math.random()<acc,dd=dir.clone().add(new V((Math.random()-.5),(Math.random()-.5),(Math.random()-.5)).multiplyScalar(hitIt?.01:.06+wp.sp)).normalize();
+    const acc=.335;
+    const hitIt=Math.random()<acc,dd=dir.clone().add(new V((Math.random()-.5),(Math.random()-.5),(Math.random()-.5)).multiplyScalar(hitIt?.01:.12+wp.sp)).normalize();
     tracer(b.rh,dd,hitIt?dist:Math.min(60,dist+8),wp.tr);
     if(G.mroom&&G.host===me.id){G.bshN[b.id]=(G.bshN[b.id]||0)+1;G.bsh[b.id]=[G.bshN[b.id],r2(b.rh.x),r2(b.rh.y),r2(b.rh.z),r2(dd.x),r2(dd.y),r2(dd.z),r2(hitIt?dist:Math.min(60,dist+8)),wp.tr];}
     if(hitIt&&wp.potato){if(G.pot&&G.pot.h===b.id&&t.alive)potSet(t.id,G.pot.n+1);break;}
