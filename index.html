@@ -76,17 +76,17 @@ body.nolock:not(.mob):not(.nolockOld) #lockmsg{display:block}
 #cross::after{top:12px;left:0;height:2px;width:26px;clip-path:polygon(0 0,8px 0,8px 100%,0 100%,0 0,18px 0,100% 0,100% 100%,18px 100%,18px 0)}
 #touch{position:fixed;inset:0;z-index:8;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
 #touch .tb{position:absolute;border-radius:50%;display:grid;place-items:center;background:#2a0f2b80;box-shadow:inset 0 0 0 3px #fff4e688;color:var(--ink);font-weight:700;font-size:14px;text-align:center}
-#joy{width:132px;height:132px;left:calc(22px + var(--sl));bottom:calc(92px + var(--sb))}
+#joy{width:132px;height:132px;left:calc(22px + var(--sl));bottom:calc(24px + var(--sb))}
 #knob{position:absolute;left:38px;top:38px;width:56px;height:56px;border-radius:50%;background:#fff4e6cc}
-#fireB{width:104px;height:104px;right:calc(22px + var(--sr));bottom:calc(116px + var(--sb));background:#ff3d7faa!important;font-size:17px!important}
+#fireB{width:104px;height:104px;right:calc(22px + var(--sr));bottom:calc(26px + var(--sb));background:#ff3d7faa!important;font-size:17px!important}
 #fireB.sel{background:#ffc933cc!important;color:#2a0f2b!important}
-#jumpB{width:74px;height:74px;right:calc(140px + var(--sr));bottom:calc(114px + var(--sb))}
-#reloadB{width:68px;height:68px;right:calc(40px + var(--sr));bottom:calc(234px + var(--sb));font-size:13px!important}
+#jumpB{width:74px;height:74px;right:calc(140px + var(--sr));bottom:calc(24px + var(--sb))}
+#reloadB{width:68px;height:68px;right:calc(40px + var(--sr));bottom:calc(144px + var(--sb));font-size:13px!important}
 #slots{position:absolute;top:calc(12px + var(--st));right:calc(14px + var(--sr));display:flex;gap:6px}
 #slots div{padding:6px 10px;border-radius:8px;background:#0009;color:var(--ink);font-weight:500;font-size:13px;text-align:center}
 #slots div.on{background:var(--ink);color:#2a0f2b;font-weight:700}
-body.mob #hhp{width:min(200px,36vw);padding:7px 10px 8px}body.mob #hhp .hi{width:28px;height:28px;font-size:16px}body.mob #hpn{font-size:22px}body.mob #ammo{font-size:26px}body.mob #hgun{min-width:0;padding:7px 12px 8px}body.mob #dslots{display:none}
-body.mob #htop{top:calc(8px + var(--st));left:40%}body.mob #hscore b{font-size:20px;padding:6px 12px 4px;min-width:44px}
+body.mob #hhp{width:min(200px,30vw);padding:7px 10px 8px;bottom:auto;top:calc(10px + var(--st));left:calc(12px + var(--sl))}body.mob #hgun{bottom:auto;top:calc(52px + var(--st));right:calc(14px + var(--sr))}body.mob #hhp .hi{width:28px;height:28px;font-size:16px}body.mob #hpn{font-size:22px}body.mob #ammo{font-size:26px}body.mob #hgun{min-width:0;padding:7px 12px 8px}body.mob #dslots{display:none}
+body.mob #htop{top:calc(8px + var(--st));left:46%}body.mob #hscore b{font-size:20px;padding:6px 12px 4px;min-width:44px}
 @media(max-height:500px){#card h1{font-size:36px}#card .long{display:none}#card p{max-width:60%}#ui{background:linear-gradient(90deg,#2a0f2bf0 30%,#2a0f2b00 85%)}}
 @media(pointer:coarse){#card .keys{display:none}}
 </style>
@@ -392,7 +392,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false,transparent:true}));bt.anisotropy=4;
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v50';let boardLines=[];
+const GAME_V='v65';let boardLines=[];
 function netStatus(){
   if(NEWV)return 'Jest nowa wersja '+NEWV+' – odśwież stronę';
   if(!room)return GAME_V+' · offline';
@@ -917,7 +917,7 @@ function flatHud(lines){
 let _crS=-1;function hudFrame(){if(!desk)return;
   const rb=HUDE.rbar||(HUDE.rbar=$('rbar')),rl=HUDE.rlb||(HUDE.rlb=$('rlb'));
   if(WH&&WH.rl>clockT){const rw=WP[WH.rlw]||WP[WH.w],T=rw.shell||rw.rt||1;rb.classList.add('on');rl.style.transform='scaleX('+Math.max(0,Math.min(1,1-(WH.rl-clockT)/T))+')';}else rb.classList.remove('on');
-  const sp=Math.min(1,Math.hypot(vel.x,vel.z)/12)*.6+(step.gr?0:.5)+VM.kb*8,k=Math.round((1+Math.min(1.6,sp))*20)/20;
+  const sp=Math.min(1,Math.hypot(vel.x,vel.z)/12)*.6+(step.gr?0:.5)+VM.kb*8,k=Math.round((1+Math.min(1.6,sp))*(MOB?.6:1)*20)/20;
   if(k!==_crS){_crS=k;$('cross').style.transform='scale('+k+')';}}
 function buzz(h,s,ms){const a=h.gp&&h.gp.hapticActuators&&h.gp.hapticActuators[0];if(a&&a.pulse)a.pulse(s,ms);}
 
@@ -1056,7 +1056,7 @@ function damage(t,dmg,by,hd){
 function die(killer){
   if(G.cfg&&G.cfg.hp)me.team=0;
   me.alive=false;me.rt=3;me.deadAt=clockT;
-  if(me.bd){myHands();camera.getWorldDirection(_md);me.bd.noHead=false;me.bd.vis=true;me.bd.noArms=false;ragdoll({bd:me.bd,head:me.head.clone(),yw:Math.atan2(-_md.x,-_md.z),lh:_ml.clone(),rh:_mr.clone(),hitDir:me.hitDir});me.bd=null;}
+  if(me.bd){for(const sg of me.bd.segs)sg.g.traverse(c=>c.layers.set(0));vmBd=null;myHands();camera.getWorldDirection(_md);me.bd.noHead=false;me.bd.vis=true;me.bd.noArms=false;me.bd.noTorso=false;me.bd.noTorso=false;ragdoll({bd:me.bd,head:me.head.clone(),yw:Math.atan2(-_md.x,-_md.z),lh:_ml.clone(),rh:_mr.clone(),hitDir:me.hitDir});me.bd=null;}
   if(ents.find(e=>e.id===killer&&e.bot))G.K[killer]=(G.K[killer]||0)+1;
   else if(killer&&killer!==me.id)myKb[killer]=(myKb[killer]||0)+1;
   if(G.mroom)G.mroom.presence({kb:myKb,a:0,hp:0});
@@ -1565,8 +1565,8 @@ function updateMates(){
     else if(e.tag)e.tag.visible=false;
   }
 }
-function renderBodies(){updateMates();for(const bd of bodies)for(const s of bd.segs){if(s.ol)s.ol.visible=!!bd.ol&&!s.det&&!bd.parts[s.part].gone;if(!s.det)s.g.visible=bd.vis&&!bd.parts[s.part].gone&&!(bd.noHead&&s===bd.segs[0])&&!(bd.noArms&&s.part>=2)&&!(bd===me.bd&&desk&&s.part>=2&&s.a&&s.b&&_nearCam(s));}}
-const _ncw=new V(),_ncm=new V();function _nearCam(s){camera.getWorldPosition(_ncw);_ncm.copy(s.a).lerp(s.b,.5);return _ncm.distanceTo(_ncw)<.3||s.a.distanceTo(_ncw)<.2;}
+function renderBodies(){updateMates();for(const bd of bodies)for(const s of bd.segs){if(s.ol)s.ol.visible=!!bd.ol&&!s.det&&!bd.parts[s.part].gone;if(!s.det)s.g.visible=bd.vis&&!bd.parts[s.part].gone&&!(bd.noHead&&s===bd.segs[0])&&!(bd.noArms&&s.part>=2)&&!(bd.noTorso&&s===bd.segs[1])&&!(bd===me.bd&&desk&&s.part>=2&&_nearCam(s));}}
+const _ncw=new V(),_ncm=new V();function _nearCam(s){camera.getWorldPosition(_ncw);_ncm.copy(s.a).lerp(s.b,.5);return _ncm.distanceTo(_ncw)<(s.tpl===TPL_UP?.26:.15);}
 // ustawienie segmentów
 const _yq=new THREE.Quaternion(),_c=new V(),_s=new V(),_e=new V(),_pl=new V(),_h=new V();
 const _bx=new V(),_by=new V(),_bz=new V(),_bm=new THREE.Matrix4();
@@ -1614,6 +1614,7 @@ dropIM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);dropIM.frustumCulled=fals
 for(let i=0;i<DROPN;i++){dropIM.setMatrixAt(i,ZM4);dropIM.setColorAt(i,_dc.setRGB(.5,0,.03));}scene.add(dropIM);
 const BL=new Array(DROPN).fill(null);let blI=0;
 const BLOOD_X=7,_camW=new V(); // ile razy więcej krwi
+let QUIET=false; // true: bez krwi na „szybie” oczu (rany na własnym ciele z pierwszej osoby; ona wyglądała jak zepsuta mapa)
 function bleed(pos,dir,n,f,spread,size){
   const sp=spread===undefined?1:spread;n=Math.round(n*BLOOD_X);
   for(let i=0;i<n;i++){
@@ -1750,7 +1751,7 @@ function attachStump(bd,part){
 function emitUpdate(dt){
   for(let i=emits.length-1;i>=0;i--){
     const e=emits[i];e.t+=dt;
-    if(e.t>e.life||!e.obj.parent||!e.obj.visible){emits.splice(i,1);continue;}
+    if(e.t>e.life||!e.obj.parent||(!e.obj.visible&&!(me.bd&&me.bd.noTorso&&e.obj===me.bd.segs[1].g))){emits.splice(i,1);continue;}
     const k=1-e.t/e.life,beat=e.pulse?Math.pow(Math.max(0,Math.sin(e.t*8.8)),3):1;
     e.acc+=1.6*e.power*k*(e.pulse?.15+beat*.85:1)*dt*(e.pulse?70:18);
     if(e.acc<1)continue;
@@ -1771,7 +1772,7 @@ function soak(s,i,amt){
 const sbC=document.createElement('canvas');sbC.width=sbC.height=256;const sbX=sbC.getContext('2d'),sbT=new THREE.CanvasTexture(sbC);
 const sbM=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:sbT,transparent:true,opacity:0,depthTest:false,fog:false}));
 sbM.position.z=-.295;sbM.renderOrder=11.65;sbM.visible=false;camera.add(sbM);let sbT0=-9,sbA=0;
-function screenBlood(pos,amt){
+function screenBlood(pos,amt){if(QUIET)return;
   const cp=camera.getWorldPosition(new V()),dd=cp.distanceTo(pos);if(dd>2.2)return;const k=Math.min(1,(1-dd/2.2)*(amt||1));
   sbX.clearRect(0,0,256,256);sbX.fillStyle='rgba(120,0,12,.92)';
   for(let i=0;i<8+k*40;i++){const x=Math.random()*256,y=Math.random()*256,r=1+Math.random()*Math.random()*14;sbX.beginPath();sbX.arc(x,y,r,0,6.3);sbX.fill();
@@ -1792,6 +1793,8 @@ function floorBelow(p){
   return best;
 }
 function chunk(pos,dir,kind,mesh,rad){
+  if(QUIET&&pos){const cw=camera.getWorldPosition(new V()),off=pos.clone().sub(cw);off.y=Math.min(off.y,-.25);const l=off.length()||1;if(l<.6){pos=cw.clone().addScaledVector(off.divideScalar(l),.6);}
+    if(dir){dir=dir.clone();const aw=pos.clone().sub(cw).normalize();if(dir.dot(aw)<.2)dir.addScaledVector(aw,.6).normalize();}} // kawałki własnego ciała nie wylatują prosto w kamerę
   let m=mesh,r=rad||.03;
   if(!m){
     if(kind==='bone'){m=new THREE.Mesh(chunkGeo,boneMat);const s=.012+Math.random()*.02;m.scale.set(s,s*(.7+Math.random()*.6),s*(3+Math.random()*4));r=s*1.2;}
@@ -1917,6 +1920,28 @@ const HEAVY=new Set([WP.shotgun,WP.sniper,WP.revolver,WP.superp,WP.kard,WP.katan
 const _mh=new V(),_ml=new V(),_mr=new V(),_md=new V();
 function myCol(){return save.col;}
 function myHands(){const L=hands.find(h=>h.hand==='left')||hands[0],R=hands.find(h=>h.hand==='right')||hands[1];L.c.getWorldPosition(_ml);R.c.getWorldPosition(_mr);}
+// bark Twojego goryla względem kamery; patrząc w górę barki obracają się razem z kamerą, więc ręka z bronią zostaje na widoku
+const _shq=new THREE.Quaternion(),_shr=new V();
+function shRel(side){const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+  const v=new V(rx*side*.2-fx*.2,-.35,rz*side*.2-fz*.2);if(pitch!==0){_shr.set(rx,0,rz);v.applyQuaternion(_shq.setFromAxisAngle(_shr,pitch));}return v;}
+// ciało z pierwszej osoby (komputer/telefon): tułów pochyla się w pasie razem z patrzeniem (połowa kąta),
+// głowa z kamerą siedzi na tułowiu, a barki są częścią tułowia, więc ręce zawsze wychodzą z ciała
+const UB={q:new THREE.Quaternion(),P:new V(),eye:new V(),T:new V(),H:new V(),S:[new V(),new V()],sp:0};
+function upperBody(){ // współrzędne względem riga; kamera zostaje w głowie, tułów i barki stoją pod nią (obracają się tylko w poziomie)
+  const f=new V(-Math.sin(yaw),0,-Math.cos(yaw)),r=new V(Math.cos(yaw),0,-Math.sin(yaw));UB.sp=0;
+  UB.q.setFromAxisAngle(up,yaw);UB.eye.set(0,1.6,0);
+  const L=(x,y,z)=>new V().addScaledVector(r,x).addScaledVector(f,z).setY(y);
+  UB.T.copy(L(0,1.17,-.12));UB.H.copy(L(0,1.59,-.12));UB.S[0].copy(L(-.2,1.25,-.12));UB.S[1].copy(L(.2,1.25,-.12)); // tułów bliżej kamery: widać go częściowo, głowa nie „lewituje” // barki po bokach tułowia, poniżej jego góry
+  UB.gun=!!(WH&&WH.model&&WH.model.visible);
+  // z bronią: patrząc prosto i w górę barki idą za wzrokiem (jak w strzelankach), patrząc w dół płynnie wracają na tułów
+  const x=Math.max(0,Math.min(1,(-pitch-.3)/.4));UB.k=UB.gun?x*x*(3-2*x):1;
+  if(UB.gun&&UB.k<1){const qp=new THREE.Quaternion().setFromAxisAngle(r,pitch);for(let i=0;i<2;i++){const fs=L(i?.2:-.2,1.25,-.2).sub(UB.eye).applyQuaternion(qp).add(UB.eye);UB.S[i].lerp(fs,1-UB.k);}}
+}
+// punkt na tej samej linii wzroku co broń (więc na ekranie w tym samym miejscu), ale w zasięgu ręki od barku i poza tułowiem
+function reachOnRay(o,dir,t0,S,R,T){const oS=o.clone().sub(S),b=dir.dot(oS),c=oS.lengthSq()-R*R,disc=b*b-c;let t=t0;
+  if(disc<0)t=Math.max(.2,-b);else{const lo=Math.max(.2,-b-Math.sqrt(disc)),hi=-b+Math.sqrt(disc);t=hi<lo?Math.max(.2,-b):Math.min(Math.max(t0,lo),hi);}
+  if(T)for(let k=0;k<30&&o.clone().addScaledVector(dir,t).distanceTo(T)<.33;k++)t+=.02;
+  return o.clone().addScaledVector(dir,t);}
 function poseSelf(){
   if(!me.alive)return;
   const col=myCol();
@@ -1925,12 +1950,14 @@ function poseSelf(){
   rig.updateMatrixWorld(true);camera.getWorldPosition(_mh);camera.getWorldDirection(_md);const yw=Math.atan2(-_md.x,-_md.z);
   _md.y=0;if(_md.lengthSq()>1e-6)_mh.addScaledVector(_md.normalize(),desk?-.2:-.12);_mh.y-=desk?.1:.06;
   myHands();me.bd.vis=true;me.bd.noArms=false;poseLiving({bd:me.bd,head:_mh,yw,lh:_ml,rh:_mr});
-  if(desk&&!renderer.xr.isPresenting){const S=me.bd.segs;camera.getWorldPosition(_ncw);for(const i of[2,3,5,6]){const k=Math.max(0,Math.min(1,(_ncm.copy(S[i].a).lerp(S[i].b,.5).distanceTo(_ncw)-.5)/.3))*.45+1;S[i].g.scale.x*=k;S[i].g.scale.z*=k;}for(const i of[4,7]){const k=Math.max(0,Math.min(1,(S[i].a.distanceTo(_ncw)-.55)/.3))*.7+1;S[i].g.scale.setScalar(k);}} // grubsze łapy goryla z pierwszej osoby
+  if(desk&&!renderer.xr.isPresenting){upperBody();const R=rig.position;segAt(me.bd.segs[0],UB.H.clone().add(R),UB.q);segAt(me.bd.segs[1],UB.T.clone().add(R),UB.q);me.bd.segs[1].g.scale.set(.82,1,.85);me.bd.noTorso=UB.gun&&UB.k<.3;
+    for(let side=0;side<2;side++){const sg=side?1:-1,S=UB.S[side].clone().add(R),Hd=side?_mr:_ml;_e.copy(S).lerp(Hd,.5);me.bd.E[side].copy(_e);me.bd.S[side].copy(S);poseArm(me.bd,side,S,_e,Hd,UB.q);}}
+  if(desk&&!renderer.xr.isPresenting){const S=me.bd.segs;camera.getWorldPosition(_ncw);for(const i of[2,3,5,6]){const k=Math.max(0,Math.min(1,(_ncm.copy(S[i].a).lerp(S[i].b,.5).distanceTo(_ncw)-.5)/.3))*.15+1;S[i].g.scale.x*=k;S[i].g.scale.z*=k;}for(const i of[4,7]){const k=Math.max(0,Math.min(1,(S[i].a.distanceTo(_ncw)-.55)/.3))*.35+1;S[i].g.scale.setScalar(k);S[i].g.quaternion.copy(WH&&WH.model&&WH.model.visible?WH.c.quaternion:_shq.setFromAxisAngle(up,yw));}} // grubsze łapy goryla z pierwszej osoby
 }
 function hitSelf(from,dmg,heavy){
   if(!me.bd||!me.alive)return;
   const tg=me.head.clone().add(new V((Math.random()-.5)*.35,-.25-Math.random()*.4,(Math.random()-.5)*.2));
-  const d2=tg.sub(from).normalize();me.hitDir=d2.clone();goreFor(heavy);bodyRay(me.bd,from.clone(),d2,dmg,1);if(heavy||dmg>=30)screenBlood(me.head.clone().addScaledVector(d2,-.3),.6);
+  const d2=tg.sub(from).normalize();me.hitDir=d2.clone();goreFor(heavy);const fp=desk&&!renderer.xr.isPresenting;if(fp)QUIET=true;try{bodyRay(me.bd,from.clone(),d2,dmg,1);}finally{QUIET=false;}if(!fp&&(heavy||dmg>=30))screenBlood(me.head.clone().addScaledVector(d2,-.3),.6);
 }
 function ragdoll(e){
   const bd=e.bd;e.bd=null;if(!bd)return;setOutline(bd,false);
@@ -2559,7 +2586,7 @@ addEventListener('mousemove',e=>{
   if(nolock&&!document.pointerLockElement){mX=e.clientX;mY=e.clientY;}
   if(!desk||paused||MOB||!(document.pointerLockElement||nolock))return;const x=e.movementX||0,y=e.movementY||0,l=Math.hypot(x,y);
   if(l>140&&l>mAvg*7+90){mAvg+=20;return;} // przeglądarka czasem wysyła jeden fałszywy, ogromny skok myszy
-  mAvg+=(l-mAvg)*.25;const k=document.pointerLockElement?.0022:.005;yaw-=x*k;pitch=Math.max(-1.5,Math.min(1.5,pitch-y*k));
+  mAvg+=(l-mAvg)*.25;const k=document.pointerLockElement?.0022:.005;yaw-=x*k;pitch=Math.max(-1.25,Math.min(1.5,pitch-y*k));
 });
 document.addEventListener('pointerlockchange',()=>{if(!desk||MOB)return;
   if(document.pointerLockElement){everLock=true;lockTries=0;mAvg=0;nolock=false;document.body.classList.remove('nolock');paused=false;ui.style.display='none';}
@@ -2589,19 +2616,21 @@ function vmArmsUpdate(){
     A.fi.position.copy(H);A.fi.quaternion.identity();A.g.visible=true;});
 }
 // rysowanie łap i broni na wierzchu (nie przechodzą przez ściany ani tablice w lobby)
-const VML=1;function vmLayers(){const on=false;
-  const set=o=>o.traverse(c=>{if(on)c.layers.set(VML);else c.layers.set(0);});
-  set(vmG);hands.forEach(h=>{if(h.g)set(h.g);});}
+const VML=1;let vmBd=null;function vmLayers(){const on=desk&&!renderer.xr.isPresenting&&me.alive;
+  const set=(o,v)=>o.traverse(c=>c.layers.set(v));
+  hands.forEach(h=>{if(h.g)set(h.g,on?VML:0);});
+  if(vmBd&&vmBd!==me.bd){for(const sg of vmBd.segs)set(sg.g,0);vmBd=null;} // po śmierci ciało wraca do zwykłego rysowania
+  if(me.bd){for(let i=2;i<8;i++)set(me.bd.segs[i].g,on?VML:0);vmBd=on?me.bd:null;}}
 function deskHands(dt){
   {const hs=Math.hypot(vel.x,vel.z),g0=!!step.gr,m=g0?Math.min(1,hs/7):0;
     VM.bp=(VM.bp||0)+dt*hs*.75;VM.bm=(VM.bm||0)+(m-(VM.bm||0))*Math.min(1,dt*8);
     if(g0&&!VM.wasG&&(VM.lvy||0)<-3)VM.land=Math.min(.16,-(VM.lvy)*.018);VM.wasG=g0;VM.lvy=vel.y;VM.land=(VM.land||0)*Math.exp(-9*dt);
     const sx=(keys.KeyD?1:0)-(keys.KeyA?1:0)+(MOB?JOY.x:0);VM.roll=(VM.roll||0)+((-sx*.022)-(VM.roll||0))*Math.min(1,dt*6);
     const by=Math.sin(VM.bp*1.6)*.03*VM.bm-VM.land;
-    camera.position.set(0,1.6+by,0);if(spec&&spec.yw!==undefined)yaw=spec.yw;camera.rotation.set(pitch+VM.land*.2,yaw,0,'YXZ');
+    upperBody();camera.position.copy(UB.eye);camera.position.y+=by;if(spec&&spec.yw!==undefined)yaw=spec.yw;camera.rotation.set(pitch+VM.land*.2,yaw,0,'YXZ');
     const fv=84+Math.max(0,Math.min(7,(hs-10)*.9));if(Math.abs(camera.fov-fv)>.05){camera.fov+=(fv-camera.fov)*Math.min(1,dt*7);camera.updateProjectionMatrix();}}
   jumpNow=jump;jump=false;
-  if(!paused){const ax=(keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0),ay=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0);yaw+=ax*dt*2.4;pitch=Math.max(-1.5,Math.min(1.5,pitch+ay*dt*1.8));
+  if(!paused){const ax=(keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0),ay=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0);yaw+=ax*dt*2.4;pitch=Math.max(-1.25,Math.min(1.5,pitch+ay*dt*1.8));
    } // strzałki też obracają kamerę
   mobStep();
   const sp=Math.hypot(vel.x,vel.z),mv=Math.min(1,sp/7),gr=!!step.gr,cp=camera.position,cq=camera.quaternion;
@@ -2617,14 +2646,16 @@ function deskHands(dt){
   hands.forEach(h=>{if(h.g){h.g.visible=true;h.g.scale.setScalar(h===WH?1.45:1);}});
   const bob=gr?Math.sin(phase)*.012*mv:0,bobY=gr?-Math.abs(Math.cos(phase))*.014*mv:0;
   // bark Twojego goryla (tak jak w poseSelf): ręka nie może sięgnąć dalej niż ~0,6 m, więc się nie rozciąga
-  const shoulder=side=>new V(side*.2,0,0).applyAxisAngle(up,yaw).add(new V(cp.x,cp.y-.35,cp.z)).addScaledVector(_vf,-.2);
+  const shoulder=side=>UB.S[side>0?1:0].clone();
+  // dłoń zawsze przed tułowiem (tułów stoi ~0,2 m za kamerą): nie przenika przez ciało przy patrzeniu w dół
+  const front=p=>{const tc=new V(cp.x,0,cp.z).addScaledVector(_vf,-.2),f=(p.x-tc.x)*_vf.x+(p.z-tc.z)*_vf.z,need=p.y<cp.y-.25?.42:.3;if(f<need)p.addScaledVector(_vf,need-f);return p;};
   const reach=(p,side,max)=>{const S=shoulder(side),d=p.clone().sub(S),l=d.length();return l>max?S.add(d.multiplyScalar(max/l)):p;};
   // łapa na ziemi: goryl idzie na knykciach, w biegu łapy na zmianę odpychają się od podłogi
   // krok łapy w świecie: łapa stoi na ziemi, aż ciało ją wyprzedzi, wtedy przeskakuje łukiem do przodu (łapy na zmianę)
   const RP=rig.position,hv=Math.hypot(vel.x,vel.z);
   VM.ph=(VM.ph||0)+dt*(gr?Math.min(1,hv/10)*13:3);
   const ground=(side)=>{const ph=VM.ph+(side>0?Math.PI:0),s2=Math.sin(ph),c2=Math.cos(ph),a=Math.min(1,hv/6);
-    return new V(cp.x,0,cp.z).addScaledVector(_vf,.36-c2*.42*a).addScaledVector(_vr,side*.34).setY(.12+Math.max(0,s2)*.5*a);};
+    return new V(cp.x,0,cp.z).addScaledVector(_vf,.46-c2*.42*a).addScaledVector(_vr,side*.38).setY(.12+Math.max(0,s2)*.5*a);};
   const groundOld=(side)=>{const i=side>0?1:0,H=HS[i],O=HS[1-i];
     const ideal=new V(cp.x+RP.x,RP.y+.1,cp.z+RP.z).addScaledVector(_vf,.36).addScaledVector(_vr,side*.3).add(new V(vel.x,0,vel.z).multiplyScalar(.14));
     if(!H.on||H.p.distanceTo(ideal)>1.6){H.p.copy(ideal);H.t=1;H.on=true;}
@@ -2633,15 +2664,21 @@ function deskHands(dt){
       H.from.copy(H.p);H.to.copy(ideal).add(new V(vel.x,0,vel.z).multiplyScalar(.12));H.t=0;H.dur=Math.max(.12,.24-hv*.012);}
     if(H.t<1){H.t=Math.min(1,H.t+dt/H.dur);const e=H.t*H.t*(3-2*H.t);H.p.lerpVectors(H.from,H.to,e);H.p.y=RP.y+.1+Math.sin(Math.PI*H.t)*(.1+Math.min(.12,hv*.012));}
     return H.p.clone().sub(RP);};
-  const air=side=>{HS[side>0?1:0].on=false;return new V(cp.x,cp.y-.95,cp.z).addScaledVector(_vf,.3).addScaledVector(_vr,side*.36);};
+  const air=side=>{HS[side>0?1:0].on=false;return new V(cp.x,cp.y-.95,cp.z).addScaledVector(_vf,.42).addScaledVector(_vr,side*.4);};
   if(gunOn){
     const G2=WH,O=G2===hands[0]?hands[1]:hands[0],side=G2===hands[0]?-1:1,melee=!!(wp&&wp.rng);
     let rl=0;if(G2.rl&&G2.rl>clockT){const rw=WP[G2.rlw]||wp,T=rw.shell||rw.rt||1;rl=Math.sin(Math.PI*Math.max(0,Math.min(1,1-(G2.rl-clockT)/T)));}
     const k=VM.swing>0?Math.sin(Math.PI*(1-VM.swing/.25)):0;
     const x=side*(.2-k*.3)+VM.sx+bob,y=-.2-VM.draw*.7-rl*.14+bobY+VM.sy+(melee?-.03:0),z=-.38+VM.kb*1.3-(k?.2:0);
-    G2.c.position.copy(reach(inCam(x,y,z),side,.72));
+    // patrząc w dół broń zostaje przed klatką (nie schodzi w tułów)
+    const cqg=cq;
+    G2.c.position.copy(reach(new V(x,y,z).applyQuaternion(cqg).add(cp),side,.72));
     _ve.set(VM.kb*2.4-rl*.8-(melee?k*1.6-.35:0),side*(melee?k*1.1:0),side*(melee?k*1.2:0),'YXZ');
-    G2.c.quaternion.copy(cq).multiply(_vq.setFromEuler(_ve));
+    G2.c.quaternion.copy(cqg).multiply(_vq.setFromEuler(_ve));
+    if(false){ // (wyłączone) broń przed klatką
+      const bp=UB.T.clone().addScaledVector(_vf,.42).addScaledVector(_vr,side*.12);bp.y+=.16+bobY-VM.draw*.4-rl*.1;bp.addScaledVector(_vf,VM.kb*-1.2);
+      const bq=new THREE.Quaternion().setFromEuler(new THREE.Euler(-.4+VM.kb*2.4-rl*.8,yaw,0,'YXZ'));
+      G2.c.position.lerp(bp,UB.k);G2.c.quaternion.slerp(bq,UB.k);}
     // druga łapa: stojąc podpiera broń, w biegu chodzi po ziemi, w powietrzu wyciągnięta w dół
     const L=vmLen(G2),two=wp&&!melee&&!wp.util;
     let tp=two?(L>.3?new V(-side*.01,-.05,-L*.5):new V(-side*.04,-.05,.02)).applyQuaternion(G2.c.quaternion).add(G2.c.position):ground(-side,0,0);
@@ -2831,7 +2868,7 @@ renderer.setAnimationLoop(()=>{
   else{clockT=time;const a=time*.15;camera.position.set(60+Math.sin(a)*8,3,Math.cos(a)*8);camera.lookAt(60,3,-10);}
   effects(dt);
   vmLayers();
-  if(false){camera.layers.set(0);renderer.render(scene,camera);
+  if(desk&&!renderer.xr.isPresenting&&!paused){camera.layers.set(0);renderer.render(scene,camera);
     const bg=scene.background;scene.background=null;renderer.autoClear=false;renderer.clearDepth();camera.layers.set(VML);renderer.render(scene,camera);
     renderer.autoClear=true;scene.background=bg;camera.layers.set(0);}
   else{vmG.visible=false;renderer.render(scene,camera);}
@@ -2877,7 +2914,7 @@ if(isTouch)$('mob').style.display='';
   T.addEventListener('touchmove',e=>{e.preventDefault();
     for(const t of e.changedTouches){
       if(t.identifier===jid){let dx=(t.clientX-jx)/60,dy=(t.clientY-jy)/60;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l;}JOY.x=dx;JOY.y=dy;knob.style.transform='translate('+dx*45+'px,'+dy*45+'px)';}
-      else if(look[t.identifier]){const L=look[t.identifier];yaw-=(t.clientX-L[0])*.0055;pitch=Math.max(-1.5,Math.min(1.5,pitch-(t.clientY-L[1])*.0055));L[0]=t.clientX;L[1]=t.clientY;}
+      else if(look[t.identifier]){const L=look[t.identifier];yaw-=(t.clientX-L[0])*.0055;pitch=Math.max(-1.25,Math.min(1.5,pitch-(t.clientY-L[1])*.0055));L[0]=t.clientX;L[1]=t.clientY;}
     }},{passive:false});
   const end=e=>{e.preventDefault();for(const t of e.changedTouches){if(t.identifier===jid){jid=null;JOY.x=JOY.y=0;knob.style.transform='';}delete look[t.identifier];if(t.identifier===fid){fid=null;touchFire=false;}if(t.identifier===rid){rid=null;touchReload=false;}}};
   T.addEventListener('touchend',end,{passive:false});T.addEventListener('touchcancel',end,{passive:false});
