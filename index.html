@@ -392,7 +392,7 @@ for(const [k,x,y] of [['1v1',-1.3,3.2],['2v2',1.3,3.2],['3v3',-1.3,2.5],['4v4',1
 const bc=document.createElement('canvas');bc.width=1024;bc.height=300;const bx=bc.getContext('2d'),bt=new THREE.CanvasTexture(bc);
 const board=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.87),new THREE.MeshBasicMaterial({map:bt,fog:false,transparent:true}));bt.anisotropy=4;
 board.position.set(60,5,-10.97);scene.add(board);
-const GAME_V='v71';let boardLines=[];
+const GAME_V='v72';let boardLines=[];
 function netStatus(){
   if(NEWV)return 'Jest nowa wersja '+NEWV+' – odśwież stronę';
   if(!room)return GAME_V+' · offline';
@@ -1166,6 +1166,9 @@ function botThrow(b,t,type,time){
   projs.push({p:from,v,t:WP[type].fuse,type:WP[type].util,m,by:b});sfx('throw',from);
   b.uc--;b.nextUtil=time+9+Math.random()*9;b.next=time+.6;
 }
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+// odległość wzdłuż promienia do kuli (albo -1, gdy promień ją omija)
+function raySphere(o,d,c,r){const ox=o.x-c.x,oy=o.y-c.y,oz=o.z-c.z,b=ox*d.x+oy*d.y+oz*d.z,cc=ox*ox+oy*oy+oz*oz-r*r,disc=b*b-cc;if(disc<0)return -1;const t=-b-Math.sqrt(disc);return t>0?t:-1;}
 function botHit(b,t,dmg,head,heavy,dir){
   goreFor(heavy);
   if(t===me){hitSelf(b.head,dmg,heavy);damage(me,dmg,b);return;}
@@ -1204,18 +1207,25 @@ function botCombat(b,t,dist,see,time){
   if(wp.mag){b.am[id]-=wp.per||1;if(b.am[id]<=0){b.rl=time+(wp.shell||wp.rt)*1.15;b.rlw=id;}}
   const aim=t.head.clone().add(new V(0,-.35,0)),dir=aim.clone().sub(b.rh).normalize(),heavy=HEAVY.has(wp)||!!wp.rocket;
   if(wp.rocket){launchRocketFrom(b.rh.clone().addScaledVector(dir,.6),dir.add(new V((Math.random()-.5)*.04,(Math.random()-.5)*.03,(Math.random()-.5)*.04)).normalize(),b);return;}
-  if(wp.rng){b.swing=time;sfx('swing',b.rh);if(dist<=wp.rng+.6&&Math.random()<.444)botHit(b,t,wp.dmg,Math.random()<.2,heavy,dir);return;} // zamach bota czasem chybia
+  if(wp.rng){b.swing=time;sfx('swing',b.rh);if(dist<=wp.rng+.6)botHit(b,t,wp.dmg,Math.random()<.2,heavy,dir);return;}
   sfx('shot',b.rh,{w:id});
   if(wp.burst&&wp.mag)b.am[id]=Math.max(0,b.am[id]-(wp.burst-1));
   let shotSum=0;
-  // boty trafiają 44,4% strzałów
+  // prawdziwe strzelanie: bot celuje z błędem (ręka mu drga, trudniej trafić w biegnący cel i z daleka),
+  // pocisk leci po prostej i zadaje obrażenia tylko wtedy, gdy naprawdę przetnie głowę albo tułów celu (i nie zatrzyma go ściana)
+  const tvel=t===me?Math.hypot(vel.x,vel.z):(t.vel?Math.hypot(t.vel.x,t.vel.z):0),aimErr=.022+tvel*.0035;
+  b.ae=(b.ae||new V()).multiplyScalar(.55).add(new V(gauss(),gauss()*.7,gauss()).multiplyScalar(aimErr*.9)); // celowanie dryfuje między strzałami
+  const headC=t.head.clone(),bodyC=t.head.clone().add(new V(0,-.48,0));
   for(let i=0;i<wp.pel*(wp.burst||1);i++){
-    const acc=.444;
-    const hitIt=Math.random()<acc,dd=dir.clone().add(new V((Math.random()-.5),(Math.random()-.5),(Math.random()-.5)).multiplyScalar(hitIt?.01:.12+wp.sp)).normalize();
-    tracer(b.rh,dd,hitIt?dist:Math.min(60,dist+8),wp.tr);
-    if(G.mroom&&G.host===me.id){G.bshN[b.id]=(G.bshN[b.id]||0)+1;G.bsh[b.id]=[G.bshN[b.id],r2(b.rh.x),r2(b.rh.y),r2(b.rh.z),r2(dd.x),r2(dd.y),r2(dd.z),r2(hitIt?dist:Math.min(60,dist+8)),wp.tr];}
+    const dd=dir.clone().add(b.ae).add(new V(gauss(),gauss(),gauss()).multiplyScalar(wp.sp*.8+.004)).normalize();
+    let hitD=Infinity,head=false;const dh=raySphere(b.rh,dd,headC,.17),db=raySphere(b.rh,dd,bodyC,.3);
+    if(dh>0){hitD=dh;head=true;}if(db>0&&db<hitD){hitD=db;head=false;}
+    if(hitD<Infinity&&!los(b.rh,b.rh.clone().addScaledVector(dd,hitD-.12)))hitD=Infinity;
+    const hitIt=hitD<Infinity,tl=hitIt?hitD:Math.min(60,dist+8);
+    tracer(b.rh,dd,tl,wp.tr);
+    if(G.mroom&&G.host===me.id){G.bshN[b.id]=(G.bshN[b.id]||0)+1;G.bsh[b.id]=[G.bshN[b.id],r2(b.rh.x),r2(b.rh.y),r2(b.rh.z),r2(dd.x),r2(dd.y),r2(dd.z),r2(tl),wp.tr];}
     if(hitIt&&wp.potato){if(G.pot&&G.pot.h===b.id&&t.alive)potSet(t.id,G.pot.n+1);break;}
-    if(hitIt){const head=Math.random()<.15;let dm=(wp.fall?fallDmg(wp,dist)/wp.pel:wp.roll?rollDmg():wp.dmgR?wp.dmgR[0]+Math.random()*(wp.dmgR[1]-wp.dmgR[0]):wp.dmg)*(head?(wp.hm||HEADM):1);if(wp.cap){dm=Math.min(dm,wp.cap-(shotSum||0));shotSum=(shotSum||0)+dm;}if(dm>0)botHit(b,t,dm,head,heavy,dd);if(!t.alive)break;}
+    if(hitIt){let dm=(wp.fall?fallDmg(wp,dist)/wp.pel:wp.roll?rollDmg():wp.dmgR?wp.dmgR[0]+Math.random()*(wp.dmgR[1]-wp.dmgR[0]):wp.dmg)*(head?(wp.hm||HEADM):1);if(wp.cap){dm=Math.min(dm,wp.cap-(shotSum||0));shotSum=(shotSum||0)+dm;}if(dm>0)botHit(b,t,dm,head,heavy,dd);if(!t.alive)break;}
   }
 }
 // broń w ręce bota
